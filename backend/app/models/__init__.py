@@ -1,4 +1,5 @@
 from .core import Household, IdempotencyRecord, Item, Member, Photo, PositionHistory, Space
+from .auth import Account, AuthSession
 from .search_move import (
     AiUsageLog,
     ItemEmbedding,
@@ -8,6 +9,8 @@ from .search_move import (
 )
 
 __all__ = [
+    "Account",
+    "AuthSession",
     "Household",
     "Item",
     "Member",

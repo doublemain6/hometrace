@@ -18,6 +18,6 @@ def create_suggestion(req: LocationSuggestionRequest, db: Session = Depends(get_
 
 @router.patch("/{suggestion_id}/feedback")
 def feedback(suggestion_id: uuid.UUID, req: FeedbackRequest, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
-    if not set_feedback(db, suggestion_id, req.result):
+    if not set_feedback(db, suggestion_id, req.result, user["household_id"]):
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "推测记录不存在"})
     return {"ok": True}

@@ -20,6 +20,8 @@ dist/
 build/
 unpackage/
 coverage/
+web/test-results/
+web/playwright-report/
 *.log
 
 # Local data and uploads

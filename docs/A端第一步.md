@@ -1,5 +1,7 @@
 # A 端第一步：真实物品与空间接入 B 的搜索、搬家
 
+> 第二轮已接入真实账号与 Web 页面，最新操作见 [A 端第二步](A端第二步.md)。下方保留物品/空间接口的第一轮说明，当前认证应使用注册或登录返回的真实 JWT。
+
 ## 为什么先做这一块
 
 B 已有搜索、位置推测、搬家和用量接口，但此前 Item / Space 仅为数据库桩，没有登记、编辑入口。先完成这些 API，就能用用户新建的数据验证整条链路。之后 App 和 Web 可以并行调用稳定接口。
@@ -8,7 +10,7 @@ B 已有搜索、位置推测、搬家和用量接口，但此前 Item / Space �
 
 ## 本轮接口
 
-均以 `/api/v1` 为前缀，通过 `Authorization: Bearer <DEV_TOKEN>` 调用。
+均以 `/api/v1` 为前缀，通过 `Authorization: Bearer <access_token>` 调用。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
@@ -26,7 +28,7 @@ B 已有搜索、位置推测、搬家和用量接口，但此前 Item / Space �
 
 ## 在 Swagger 中试用
 
-启动后打开 `http://127.0.0.1:8000/docs`，点 Authorize，输入 `.env` 中的 DEV_TOKEN 值（默认 `dev-token-123`，不需要重复输入 Bearer）。
+启动后打开 `http://127.0.0.1:8000/docs`，先调用 `/auth/register` 或 `/auth/login`，再点 Authorize 输入返回的 access_token（不重复输入 Bearer）。旧开发 Token 默认关闭。
 
 ### 1. 创建空间
 
@@ -116,8 +118,8 @@ $env:TEST_DATABASE_URL='postgresql+psycopg2://用户名:密码@127.0.0.1:5432/�
 
 ## 下一步顺序
 
-1. A：账号与真实 JWT，替换开发 token；准备 App/Web 的请求封装。
-2. A：物品列表、登记、空间树的客户端页面。
+1. 已补充账号与 JWT、Web 请求封装，见第二步。
+2. 已补充 Web 物品列表、登记和空间树；Android App 仍待实现。
 3. A：照片上传、裁剪、识图候选与用户确认，再对接 B 的搬家照片匹配。
 4. A：家具素材、地图布局与搜索定位跳转。
 5. B：接入真实 BGE-M3/DeepSeek、效果评估和搬家视觉匹配。不要把当前 Mock 当成已完成的 AI 能力。

@@ -1,0 +1,31 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { request } from './lib/api.js'
+import { clearSession, session } from './lib/session.js'
+import AuthView from './views/AuthView.vue'
+import ShellLayout from './components/ShellLayout.vue'
+import ItemsView from './views/ItemsView.vue'
+import SpacesView from './views/SpacesView.vue'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/login', component: AuthView, meta: { public: true } },
+    { path: '/', component: ShellLayout, children: [
+      { path: '', redirect: '/items' },
+      { path: 'items', component: ItemsView },
+      { path: 'spaces', component: SpacesView },
+    ] },
+    { path: '/:pathMatch(.*)*', redirect: '/items' },
+  ],
+})
+
+router.beforeEach(async to => {
+  if (session.token && !session.user) {
+    try { session.user = await request('/auth/me') }
+    catch { clearSession() }
+  }
+  if (!to.meta.public && !session.token) return { path: '/login', query: { next: to.fullPath } }
+  if (to.path === '/login' && session.token) return '/items'
+})
+
+export default router

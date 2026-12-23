@@ -1,7 +1,7 @@
 # HomeTrace · 后端开发
 
 组员 B 负责的 **搜索 / 位置推测 / 搬家 / AI 用量记录** 四个模块的可运行后端骨架。
-已补充 A 的空间树、手动登记、物品编辑/删除、位置历史和 B 的索引/搬家对接；详见 [A 端第一步](../docs/A端第一步.md)。家庭/成员仍使用演示数据，认证、照片与真实模型待接入。
+已补充空间树、手动登记、物品编辑/删除、位置历史、索引/搬家对接，以及真实账号注册、JWT 登录和退出。最新流程见 [A 端第二步](../docs/A端第二步.md)，物品接口说明见 [第一步](../docs/A端第一步.md)。照片与真实模型仍待接入。
 
 > 开发期只需直装或便携 PostgreSQL，不需要 Docker、虚拟机平台或 pgvector。测试方法见 [A 端第一步](../docs/A端第一步.md#测试)。
 
@@ -51,7 +51,17 @@ hometrace/
 
 ## 怎么调接口（都在 /docs 里点也行）
 
-所有接口都要带请求头：`Authorization: Bearer dev-token-123`
+物品、空间、搜索、搬家等接口使用 `Authorization: Bearer <access_token>`。先调用 `POST /api/v1/auth/register` 注册或 `/auth/login` 登录；请求体示例：
+
+```json
+{"username":"your_account","password":"替换为你自己的至少8位密码"}
+```
+
+注册默认创建独立家庭与住宅，不自动授予演示家庭数据访问权。Swagger 的 Authorize 填返回的 access_token，不重复添加 Bearer。注册时可附加 household_name、display_name。
+
+`POST /auth/logout` 撤销当前登录，`GET /auth/me` 返回当前用户。Token 默认 30 分钟有效；网页在当前标签页保存 Token，不保存密码。
+
+旧 dev-token-123 默认拒绝。只有本机兼容调试明确设置 `ALLOW_DEV_TOKEN=true` 时才能访问下面的演示家庭。正常 App/Web 和测试均使用真实 JWT。
 
 演示数据（一个家庭「我的家」）：
 
@@ -66,22 +76,22 @@ hometrace/
 ```bash
 # 颜色+形状搜索
 curl -X POST http://127.0.0.1:8000/api/v1/search \
-  -H "Authorization: Bearer dev-token-123" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" \
   -d '{"colors":["black"],"shape":"细长"}'
 
 # 自然语言搜索（走向量检索）
 curl -X POST http://127.0.0.1:8000/api/v1/search \
-  -H "Authorization: Bearer dev-token-123" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" \
   -d '{"q":"黑色细长的转接头"}'
 
 # 位置推测
 curl -X POST http://127.0.0.1:8000/api/v1/location-suggestions \
-  -H "Authorization: Bearer dev-token-123" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" \
   -d '{"q":"订书机"}'
 
 # 创建搬家任务
 curl -X POST http://127.0.0.1:8000/api/v1/moves \
-  -H "Authorization: Bearer dev-token-123" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" -H "Content-Type: application/json" \
   -d '{"name":"搬到新家"}'
 ```
 
@@ -92,12 +102,18 @@ curl -X POST http://127.0.0.1:8000/api/v1/moves \
 | 数据模型、接口契约、确定性检索（名称/颜色/形状/类别/标签过滤） | ✅ 真实 |
 | 语义检索（embedding 存 JSON，Python 算余弦相似度） | ✅ 管道真实，但 embedding 是 mock 伪向量 |
 | AI：结构化解析、解释生成、识图、搬家匹配 | ⚠️ mock，接真实模型只改 `services/ai.py` |
-| 认证 | ⚠️ dev token 桩，A 换真实登录 |
+| 认证 | 注册、Argon2 密码哈希、JWT、会话过期与退出撤销已实现；旧 token 默认关闭 |
 | 物品/空间/位置历史 | 已有真实 API；空间树、登记、编辑、移动与索引同步 |
-| 家庭/照片 | 家庭为演示数据，照片上传与识图未接入 |
+| 家庭/照片 | 注册创建独立家庭与住宅；邀请加入既有家庭、照片上传与识图未接入 |
 | 登记、移动、搬家确认幂等 | 已有数据库记录，相同键同请求返回首次结果 |
 | 数据库迁移（Alembic） | ❌ 当前用 create_all 起步，第 2 周引入 |
 
 ## 可选：以后部署到服务器
 
 `docker-compose.yml` 保留，等部署到 Linux 服务器时用 `docker compose up -d` 一键起数据库和对象存储。本地开发不需要它。
+
+## JWT 配置与测试
+
+首次本地运行自动生成 `local-data/jwt-secret`，重启继续使用该文件；此路径已被 Git 忽略。部署多个实例时设置共同的至少 32 字节 `JWT_SECRET_KEY`，不可使用示例口令。不需要修改旧表：启动补建 accounts 与 auth_sessions。
+
+安装 `requirements-dev.txt` 后，配置独立的 `TEST_DATABASE_URL`，执行 `python -m pytest -q`。测试使用随机 schema，当前 33 项 PostgreSQL 集成测试通过；既有物品测试也改为真实 JWT。

@@ -3,8 +3,10 @@ from collections import defaultdict
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from fastapi.encoders import jsonable_encoder
 
 from ..models.core import Item
+from ..errors import fail
 from ..models.search_move import LocationSuggestion
 from ..utils import build_path
 from .ai import ai
@@ -14,6 +16,8 @@ from .usage import log_usage
 def suggest(db: Session, household_id: uuid.UUID, req) -> dict:
     parsed = ai.parse_query(req.q)
     target = db.get(Item, req.item_id) if req.item_id else None
+    if req.item_id and (target is None or target.household_id != household_id):
+        fail(404, "NOT_FOUND", "物品不存在")
     target_cat = target.category if target else None
 
     items = db.scalars(select(Item).where(Item.household_id == household_id)).all()
@@ -54,7 +58,7 @@ def suggest(db: Session, household_id: uuid.UUID, req) -> dict:
         query=req.q,
         item_id=req.item_id,
         insufficient_evidence=insufficient,
-        candidates=candidates,
+        candidates=jsonable_encoder(candidates),
     )
     db.add(rec)
     db.flush()
@@ -69,9 +73,9 @@ def suggest(db: Session, household_id: uuid.UUID, req) -> dict:
     }
 
 
-def set_feedback(db: Session, suggestion_id: uuid.UUID, result: str) -> bool:
+def set_feedback(db: Session, suggestion_id: uuid.UUID, result: str, household_id: uuid.UUID) -> bool:
     rec = db.get(LocationSuggestion, suggestion_id)
-    if rec is None:
+    if rec is None or rec.household_id != household_id:
         return False
     rec.feedback = result
     db.commit()

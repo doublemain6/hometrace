@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 from ..models.core import Item
 from ..models.search_move import MoveItem, MoveSession
 from ..utils import build_path
+from ..errors import fail
 from .ai import ai
+from .idempotency import lock_household, remember, replay
 from .item_service import move_item
 from .usage import log_usage
 
@@ -17,6 +19,7 @@ def _now() -> datetime:
 
 
 def create_session(db: Session, household_id: uuid.UUID, req, member_id: uuid.UUID) -> MoveSession:
+    lock_household(db, household_id)
     session = MoveSession(household_id=household_id, name=req.name, status="open", created_by=member_id)
     db.add(session)
     db.flush()
@@ -102,6 +105,14 @@ def submit_observations(db: Session, household_id: uuid.UUID, session: MoveSessi
 
 
 def confirm(db: Session, household_id: uuid.UUID, session: MoveSession, req, member_id: uuid.UUID) -> dict:
+    lock_household(db, household_id)
+    db.refresh(session)
+    operation, payload = f"move-confirm:{session.id}", req.model_dump(mode="json")
+    cached = replay(db, household_id, operation, req.idempotency_key, payload)
+    if cached is not None:
+        return cached
+    if session.status in ("completed", "cancelled"):
+        fail(409, "CONFLICT", "已结束的搬家任务不能继续确认")
     confirmed, conflicts, rejected = [], [], []
     for c in req.confirmations:
         mi = db.get(MoveItem, c.move_item_id)
@@ -111,13 +122,17 @@ def confirm(db: Session, household_id: uuid.UUID, session: MoveSession, req, mem
 
         if c.result == "found":
             target_item_id = c.item_id or mi.item_id
-            item, err = move_item(db, target_item_id, c.new_space_id, c.expected_version)
+            if target_item_id != mi.item_id:
+                rejected.append({"move_item_id": c.move_item_id, "reason": "ITEM_MISMATCH"})
+                continue
+            item, err = move_item(db, target_item_id, c.new_space_id, c.expected_version,
+                                  household_id=household_id, member_id=member_id, evidence=c.evidence)
             if err == "VERSION_CONFLICT":
                 current = db.get(Item, target_item_id)
                 conflicts.append({"move_item_id": c.move_item_id, "reason": "VERSION_CONFLICT", "current_version": current.version if current else None})
                 continue
-            if err == "NOT_FOUND":
-                rejected.append({"move_item_id": c.move_item_id, "reason": "NOT_FOUND"})
+            if err != "OK":
+                rejected.append({"move_item_id": c.move_item_id, "reason": err})
                 continue
             mi.confirmed_result = "found"
             mi.confirmed_space_id = c.new_space_id
@@ -125,12 +140,16 @@ def confirm(db: Session, household_id: uuid.UUID, session: MoveSession, req, mem
             confirmed.append({"move_item_id": c.move_item_id, "item_id": target_item_id, "new_space_id": c.new_space_id, "new_version": item.version})
         else:
             mi.confirmed_result = c.result
-            mi.verification_status = c.result
+            mi.verification_status = "unverified" if c.result == "not_found" else c.result
             confirmed.append({"move_item_id": c.move_item_id, "item_id": mi.item_id, "new_space_id": None, "new_version": None})
 
         mi.confirmed_at = _now()
         mi.confirmed_by = member_id
+        mi.version += 1
 
-    # TODO: 幂等 —— 记录 idempotency_key 到独立表，重复请求返回首次结果（第 2 周）
+    if confirmed and session.status == "open":
+        session.status = "in_progress"
+    result = {"confirmed": confirmed, "conflicts": conflicts, "rejected": rejected}
+    remember(db, household_id, operation, req.idempotency_key, payload, result)
     db.commit()
-    return {"confirmed": confirmed, "conflicts": conflicts, "rejected": rejected}
+    return result

@@ -1,4 +1,4 @@
-from .core import Household, Item, Member, Photo, Space
+from .core import Household, IdempotencyRecord, Item, Member, Photo, PositionHistory, Space
 from .search_move import (
     AiUsageLog,
     ItemEmbedding,
@@ -13,6 +13,8 @@ __all__ = [
     "Member",
     "Photo",
     "Space",
+    "PositionHistory",
+    "IdempotencyRecord",
     "AiUsageLog",
     "ItemEmbedding",
     "LocationSuggestion",

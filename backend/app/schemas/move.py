@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class MoveCreateRequest(BaseModel):
@@ -57,16 +58,22 @@ class ObservationResponse(BaseModel):
 
 class ConfirmationItem(BaseModel):
     move_item_id: uuid.UUID
-    result: str  # found / not_found / lost / not_moved
+    result: Literal["found", "not_found", "lost", "not_moved"]
     item_id: uuid.UUID | None = None
     new_space_id: uuid.UUID | None = None
     evidence: dict = Field(default_factory=dict)
-    expected_version: int = 0
+    expected_version: int = Field(default=0, ge=0, strict=True)  # Item.version
+
+    @model_validator(mode="after")
+    def require_target(self):
+        if self.result == "found" and self.new_space_id is None:
+            raise ValueError("找到物品时必须指定新位置")
+        return self
 
 
 class ConfirmationsRequest(BaseModel):
     idempotency_key: uuid.UUID
-    confirmations: list[ConfirmationItem]
+    confirmations: list[ConfirmationItem] = Field(min_length=1, max_length=100)
 
 
 class ConfirmedOut(BaseModel):

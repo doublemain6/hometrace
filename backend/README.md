@@ -1,9 +1,9 @@
-# HomeTrace · 后端骨架（组员 B 模块）
+# HomeTrace · 后端开发
 
 组员 B 负责的 **搜索 / 位置推测 / 搬家 / AI 用量记录** 四个模块的可运行后端骨架。
-组长 A 负责的对象（家庭、成员、空间、物品、照片）以最小桩实现存在，待 A 正式实现后替换。
+已补充 A 的空间树、手动登记、物品编辑/删除、位置历史和 B 的索引/搬家对接；详见 [A 端第一步](../docs/A端第一步.md)。家庭/成员仍使用演示数据，认证、照片与真实模型待接入。
 
-> ⚠️ 本骨架未在真实数据库上运行验证（写代码的机器没有 PostgreSQL）。按下面步骤在你自己电脑上跑通。
+> 开发期只需直装或便携 PostgreSQL，不需要 Docker、虚拟机平台或 pgvector。测试方法见 [A 端第一步](../docs/A端第一步.md#测试)。
 
 ## 目录
 
@@ -30,10 +30,9 @@ hometrace/
 
 ## 运行步骤（数据库已装好，用便携版 PostgreSQL）
 
-**数据库**（已装好，位于 `D:\pgsql`，便携版免安装、无系统服务、不影响 eNSP）：
-- 启动：双击 `db-start.bat`
-- 停止：双击 `db-stop.bat`
-- 连接信息：`localhost:5432`，用户 `postgres`，密码 `hometrace`，库 `hometrace`
+**数据库**：先准备本机 PostgreSQL，并创建开发用数据库。`db-start.bat` / `db-stop.bat` 是 B 电脑 `D:\pgsql` 的示例；其他电脑应改为自己的路径，不代表仓库附带数据库。
+- 本地已有数据库时直接使用，不需要重新初始化。
+- 默认示例连接为 localhost:5432、用户 postgres、库 hometrace；用户名、密码、端口按实际填写。
 
 **后端**：
 1. 装 Python 依赖（只需第一次）：
@@ -43,7 +42,7 @@ hometrace/
    .venv\Scripts\activate
    pip install -r requirements.txt
    ```
-2. 配置：`.env` 已生成好（指向本机 `postgres:hometrace`），一般不用改
+2. 配置：将 `.env.example` 复制为本地 `.env`，设置实际 `DATABASE_URL`；`.env` 不提交到 Git。调试保留 `MOCK_AI=true`。
 3. 启动（首次启动自动建表 + 灌演示数据）：
    ```bash
    uvicorn app.main:app --reload
@@ -94,8 +93,9 @@ curl -X POST http://127.0.0.1:8000/api/v1/moves \
 | 语义检索（embedding 存 JSON，Python 算余弦相似度） | ✅ 管道真实，但 embedding 是 mock 伪向量 |
 | AI：结构化解析、解释生成、识图、搬家匹配 | ⚠️ mock，接真实模型只改 `services/ai.py` |
 | 认证 | ⚠️ dev token 桩，A 换真实登录 |
-| 物品/空间/家庭/照片 | ⚠️ A 的最小桩，待 A 正式实现 |
-| 搬家幂等（idempotency_key）落表 | ❌ 尚未实现，第 2 周加 |
+| 物品/空间/位置历史 | 已有真实 API；空间树、登记、编辑、移动与索引同步 |
+| 家庭/照片 | 家庭为演示数据，照片上传与识图未接入 |
+| 登记、移动、搬家确认幂等 | 已有数据库记录，相同键同请求返回首次结果 |
 | 数据库迁移（Alembic） | ❌ 当前用 create_all 起步，第 2 周引入 |
 
 ## 可选：以后部署到服务器

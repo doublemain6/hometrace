@@ -309,3 +309,114 @@ textarea { resize: vertical; }
 }
 @media (max-width: 370px) { .item-grid { grid-template-columns: 1fr; } .page-heading p { max-width: 175px; } }
 @media (prefers-reduced-motion: reduce) { *, *:before, *:after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* 照片登记：原图与头像均通过认证接口读取。 */
+.protected-image { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+.protected-image img { width: 100%; height: 100%; object-fit: contain; }
+.media-fallback { display: grid; place-items: center; width: 100%; height: 100%; color: #9dab92; }
+.page-heading-actions { display: flex; align-items: center; gap: 9px; }
+.registration-steps { list-style: none; display: flex; margin: 0 0 27px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fbfcf8; overflow: hidden; }
+.registration-steps li { display: flex; align-items: center; justify-content: center; flex: 1; gap: 9px; padding: 15px 8px; color: #9ca792; font-size: 11px; }
+.registration-steps li + li { border-left: 1px solid var(--line); }
+.registration-steps li > span { border: 1px solid #d9e2cf; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; font-size: 10px; }
+.registration-steps li.active { color: var(--green); background: #edf3e6; font-weight: 600; }
+.registration-steps li.active > span { background: var(--green); color: white; border-color: var(--green); }
+.photo-upload-panel { text-align: center; background: #fbfcf8; border: 1px dashed #cfdcc3; border-radius: 12px; padding: 35px 22px; }
+.upload-icon { display: grid; place-items: center; width: 73px; height: 73px; border-radius: 22px; color: #91a57e; background: #edf3e5; margin: 0 auto 18px; }
+.photo-upload-panel h2 { font-size: 20px; font-weight: 550; }
+.photo-upload-panel > p { font-size: 11px; line-height: 1.9; color: #8d9c81; margin: 13px auto 19px; }
+.upload-actions { display: flex; justify-content: center; gap: 10px; }
+.upload-button { position: relative; overflow: hidden; cursor: pointer; }
+.upload-button input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; padding: 0; width: 100%; height: 100%; }
+.upload-button:focus-within { outline: 2px solid #5d8973; outline-offset: 4px; }
+.uploaded-photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.uploaded-photo { height: 130px; border: 1px solid var(--line); border-radius: 9px; position: relative; background: white; overflow: hidden; }
+.uploaded-photo > span { position: absolute; bottom: 7px; left: 7px; padding: 4px 7px; background: #ffffffdc; border-radius: 4px; color: #7d8d72; font-size: 9px; }
+.uploaded-photo > button { position: absolute; top: 5px; right: 5px; background: #ffffffdc; }
+.registration-start { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin-top: 20px; }
+.registration-start label { max-width: 480px; }
+.registration-start-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 12px; }
+.recent-jobs { margin-top: 33px; }
+.recent-jobs .section-heading h2 { font-size: 15px; }
+.recent-jobs .section-heading > span { font-size: 10px; }
+.recent-jobs > a { display: flex; align-items: center; gap: 14px; padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: #fff; margin-top: 9px; }
+.recent-jobs > a:hover { border-color: #b9ccaa; }
+.job-list-icon { width: 37px; height: 37px; display: grid; place-items: center; border-radius: 10px; background: #f0f4e9; color: #92a67f; }
+.recent-jobs > a > div { flex: 1; min-width: 0; }
+.recent-jobs strong { font-size: 11px; display: block; }
+.recent-jobs small { display: block; color: #9faa94; font-size: 9px; margin-top: 6px; }
+.job-info { display: flex; align-items: center; gap: 14px; color: #91a080; font-size: 11px; margin-bottom: 17px; }
+.job-info .text-button { margin-left: auto; }
+.job-photos { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 12px; }
+.job-photos > div { flex-shrink: 0; width: 120px; height: 110px; border: 1px solid var(--line); border-radius: 8px; background: white; overflow: hidden; }
+.job-photos .protected-image { height: 85px; }
+.job-photos small { display: block; text-align: center; padding: 5px; font-size: 9px; color: #9aaa8d; }
+.candidate-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 21px 0; }
+.candidate-toolbar h2 { font-size: 17px; font-weight: 550; }
+.candidate-toolbar h2 span { color: #98a78b; font-size: 13px; margin-left: 5px; }
+.candidate-toolbar p { color: #98a58c; font-size: 10px; line-height: 1.8; margin-top: 8px; }
+.candidate-empty > svg { color: #99ae88; margin-bottom: 15px; }
+.candidate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+.candidate-card { border: 1px solid var(--line); border-radius: 10px; background: white; overflow: hidden; }
+.candidate-preview { height: 150px; position: relative; padding: 9px; background: #f0f3e9; }
+.cropped-preview { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+.cropped-preview > svg { width: 100%; height: 100%; overflow: hidden; }
+.candidate-checkbox { position: absolute; top: 8px; left: 8px; background: white; border-radius: 5px; padding: 3px; }
+.candidate-checkbox input { accent-color: var(--green); width: 16px; height: 16px; display: block; margin: 0; }
+.candidate-preview > .pill { position: absolute; top: 9px; right: 9px; background: #ffffffd9; }
+.candidate-card-body { padding: 16px; }
+.candidate-card-body h3 { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.candidate-card-body p { color: #95a387; font-size: 10px; margin-top: 8px; }
+.candidate-card-body > small { color: #a1ae95; font-size: 10px; display: block; margin-top: 8px; }
+.candidate-card-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 13px; padding-top: 9px; border-top: 1px solid var(--line); }
+.candidate-card-actions .text-button { font-size: 11px; }
+.confirmation-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; margin-top: 23px; border: 1px solid #dfe8d6; border-radius: 10px; background: #f0f5e9; }
+.confirmation-bar > span { font-size: 11px; color: #8b9c7a; white-space: nowrap; }
+.confirmation-bar > div { display: flex; gap: 9px; flex-wrap: wrap; }
+.registration-done { text-align: center; padding: 55px 20px; background: #f7fbf1; border: 1px solid #dfe9d3; border-radius: 13px; color: #71955c; }
+.registration-done h2 { font-size: 24px; color: #416e35; margin-top: 24px; }
+.registration-done p { font-size: 12px; line-height: 1.9; color: #8a9e79; margin: 16px 0 27px; }
+.candidate-dialog { width: min(980px, calc(100vw - 28px)); }
+.candidate-editor-columns { display: grid; grid-template-columns: 1.15fr 1fr; }
+.candidate-photo-panel { padding: 22px; border-right: 1px solid var(--line); background: #fafcf7; }
+.candidate-fields { gap: 15px; }
+.crop-viewport { max-height: 410px; overflow: auto; margin-top: 12px; border-radius: 7px; background: #e8ede2; }
+.crop-surface { width: 100%; position: relative; touch-action: none; user-select: none; cursor: crosshair; }
+.crop-surface > img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.crop-selection { position: absolute; border: 2px solid #f6fff1; outline: 1px solid #47783e; background: #6c9b4b18; pointer-events: none; box-shadow: 0 0 0 1000px #1e372127; }
+.crop-selection span { position: absolute; left: 0; top: 0; padding: 3px 5px; font-size: 9px; white-space: nowrap; color: white; background: #447c3cd9; }
+.crop-coordinates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.crop-coordinates label { font-size: 9px; color: #91a180; }
+.crop-coordinates input { font-size: 11px; padding: 8px; margin-top: 5px; }
+@media (max-width: 1100px) { .candidate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .page-heading:has(.page-heading-actions) { flex-wrap: wrap; }
+  .page-heading-actions { width: 100%; justify-content: flex-end; }
+  .main-nav { gap: 5px; }
+  .main-nav a { padding: 9px 7px; gap: 6px; font-size: 11px; }
+  .registration-steps li { font-size: 10px; gap: 5px; padding: 12px 5px; }
+  .registration-steps li > span { width: 19px; height: 19px; font-size: 9px; }
+  .photo-upload-panel { padding: 27px 15px; }
+  .photo-upload-panel h2 { font-size: 18px; }
+  .photo-upload-panel > p { font-size: 10px; }
+  .uploaded-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .registration-start { padding: 17px; }
+  .registration-start-actions { gap: 8px; }
+  .registration-start-actions > button { padding: 10px 12px; font-size: 11px; }
+  .candidate-toolbar { flex-wrap: wrap; }
+  .candidate-toolbar p { max-width: 240px; }
+  .candidate-toolbar > button { margin-left: auto; }
+  .candidate-grid { gap: 11px; }
+  .candidate-preview { height: 126px; }
+  .candidate-card-body { padding: 12px; }
+  .candidate-card-body h3 { font-size: 12px; }
+  .candidate-preview > .pill { font-size: 8px; padding: 4px 6px; }
+  .confirmation-bar { flex-wrap: wrap; padding: 14px; }
+  .confirmation-bar > div { width: 100%; }
+  .confirmation-bar .button { flex: 1; font-size: 10px; padding: 10px 8px; }
+  .candidate-editor-columns { grid-template-columns: 1fr; }
+  .candidate-photo-panel { border-right: 0; border-bottom: 1px solid var(--line); padding: 19px; }
+  .crop-viewport { max-height: 260px; }
+  .recent-jobs > a { gap: 9px; padding: 12px; }
+  .registration-done h2 { font-size: 21px; }
+}

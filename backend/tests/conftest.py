@@ -22,6 +22,13 @@ from app.services.auth_service import issue_token, passwords
 FIXTURE_PASSWORD_HASH = passwords.hash("Fixture-test-only-2026")
 
 
+@pytest.fixture(autouse=True)
+def private_photo_directory(tmp_path, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "photo_directory", str(tmp_path / "photos"))
+    monkeypatch.setattr(settings, "vision_provider", "manual")
+
+
 @pytest.fixture(scope="session")
 def test_engine():
     url = os.environ.get("TEST_DATABASE_URL")

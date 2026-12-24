@@ -1,5 +1,6 @@
 from .core import Household, IdempotencyRecord, Item, Member, Photo, PositionHistory, Space
 from .auth import Account, AuthSession
+from .registration import Observation, PhotoCrop, PhotoFile, RegistrationJob
 from .search_move import (
     AiUsageLog,
     ItemEmbedding,

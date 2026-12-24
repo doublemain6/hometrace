@@ -59,7 +59,7 @@ class ItemFields(InputModel):
     shape: str | None = Field(default=None, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=50)
     description: str | None = Field(default=None, max_length=1000)
-    quantity: int = Field(default=1, ge=1, strict=True)
+    quantity: int = Field(default=1, ge=1, le=2147483647, strict=True)
     unit: str = Field(default="个", min_length=1, max_length=50)
     avatar_url: str | None = Field(default=None, max_length=500)
     current_space_id: uuid.UUID | None = None
@@ -93,7 +93,7 @@ class ItemPatch(InputModel):
     shape: str | None = Field(default=None, max_length=100)
     tags: list[str] | None = Field(default=None, max_length=50)
     description: str | None = Field(default=None, max_length=1000)
-    quantity: int | None = Field(default=None, ge=1, strict=True)
+    quantity: int | None = Field(default=None, ge=1, le=2147483647, strict=True)
     unit: str | None = Field(default=None, min_length=1, max_length=50)
     avatar_url: str | None = Field(default=None, max_length=500)
     current_space_id: uuid.UUID | None = None

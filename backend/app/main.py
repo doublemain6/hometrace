@@ -8,7 +8,7 @@ from starlette.exceptions import HTTPException
 
 from . import models  # noqa: F401  确保所有模型注册到 Base.metadata
 from .db import Base, engine
-from .routers import ai_usage, auth, items, moves, search, spaces, suggestions
+from .routers import ai_usage, auth, items, moves, registration, search, spaces, suggestions
 from .seed import ensure_seed
 from .config import settings
 from .services.auth_service import signing_key
@@ -49,6 +49,7 @@ app.include_router(ai_usage.router, prefix="/api/v1")
 app.include_router(spaces.router, prefix="/api/v1")
 app.include_router(items.router, prefix="/api/v1")
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(registration.router, prefix="/api/v1")
 
 
 @app.get("/health")

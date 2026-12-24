@@ -94,3 +94,69 @@ test('invalid session returns to login and no prior household data leaks', async
   await page.reload()
   await expect(page.getByRole('heading', { name: '欢迎回家' })).toBeVisible()
 })
+
+test('upload two views, crop candidates, resume, merge and confirm a private avatar', async ({ page }) => {
+  await register(page)
+  await page.goto('/registration')
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 300; canvas.height = 200
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#e92c35'; context.fillRect(0, 0, 150, 200)
+    context.fillStyle = '#2869d3'; context.fillRect(150, 0, 150, 200)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  const image = Buffer.from(data, 'base64')
+  await page.getByLabel('选择上传照片').setInputFiles([
+    { name: 'front.png', mimeType: 'image/png', buffer: image },
+    { name: 'side.png', mimeType: 'image/png', buffer: image },
+  ])
+  await expect(page.getByAltText('已上传照片 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'AI 识别候选' })).toBeDisabled()
+  await page.getByRole('button', { name: '开始手动框选' }).click()
+  await page.getByRole('button', { name: '框选第一件物品' }).click()
+
+  async function fillCandidate(name, photoIndex) {
+    const dialog = page.getByRole('dialog', { name: '框选一件物品' })
+    await dialog.getByLabel('来源照片').selectOption({ index: photoIndex })
+    const surface = dialog.locator('.crop-surface')
+    await expect(surface.locator('img')).toBeVisible()
+    await surface.scrollIntoViewIfNeeded()
+    const bounds = await surface.boundingBox()
+    await page.mouse.move(bounds.x + bounds.width * .05, bounds.y + bounds.height * .05)
+    await page.mouse.down()
+    await page.mouse.move(bounds.x + bounds.width * .45, bounds.y + bounds.height * .9, { steps: 5 })
+    await page.mouse.up()
+    for (const [label, value] of [['左边界百分比', '0'], ['上边界百分比', '0'], ['右边界百分比', '50'], ['下边界百分比', '100']]) {
+      const input = dialog.getByRole('spinbutton', { name: label })
+      await input.fill(value); await input.press('Tab')
+    }
+    await dialog.getByLabel(/物品名称/).fill(name)
+    await dialog.getByLabel('类别', { exact: true }).fill('收纳')
+    await dialog.getByRole('checkbox', { name: '红色', exact: true }).check()
+    await dialog.getByRole('button', { name: '保存候选' }).click()
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  }
+  await fillCandidate('红盒正面', 0)
+  const taskUrl = page.url()
+  await page.getByRole('link', { name: '物品清单', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '给第一件物品一个归处' })).toBeVisible()
+  await page.goto(taskUrl)
+  await expect(page.getByRole('heading', { name: '红盒正面', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '框选物品', exact: true }).click()
+  await fillCandidate('红盒侧面', 1)
+  await page.getByRole('button', { name: '合并为同一物品' }).click()
+  await expect(page.getByText('已合并 2 个角度', { exact: false })).toBeVisible()
+  await expect(page.locator('.candidate-card')).toHaveCount(1)
+  await page.screenshot({ path: test.info().outputPath('photo-candidates.png'), fullPage: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.getByRole('button', { name: '确认入库 1 件' }).click()
+  await expect(page.getByRole('heading', { name: '1 件物品已入库' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '1 件物品已入库' })).toBeVisible()
+  await page.getByRole('link', { name: '查看物品清单' }).click()
+  const avatar = page.getByAltText('红盒正面', { exact: true })
+  await expect(avatar).toBeVisible()
+  await expect(avatar).toHaveJSProperty('naturalWidth', 150)
+  await expect(page.locator('.item-card')).toHaveCount(1)
+  await page.screenshot({ path: test.info().outputPath('photo-avatar.png'), fullPage: true })
+})

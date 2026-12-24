@@ -25,7 +25,7 @@ async function submit() {
         ...(registering.value ? { household_name: householdName.value } : {}) },
     })
     setSession(data)
-    const next = typeof route.query.next === 'string' && /^\/(items|spaces)(\?|$)/.test(route.query.next) ? route.query.next : '/items'
+    const next = typeof route.query.next === 'string' && /^\/(items|spaces|registration)(\/|\?|$)/.test(route.query.next) ? route.query.next : '/items'
     await router.replace(next)
   } catch (e) { error.value = e.message }
   finally { busy.value = false }

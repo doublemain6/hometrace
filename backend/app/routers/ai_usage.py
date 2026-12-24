@@ -26,6 +26,7 @@ def ai_usage(
     total_calls = len(rows)
     total_tokens = sum(r.total_tokens for r in rows)
     total_cost = round(float(sum(r.estimated_cost or 0 for r in rows)), 4)
+    unpriced_calls = sum(r.provider != "mock" and r.status in {"unpriced", "failed"} for r in rows)
 
     by_model: dict[str, list] = defaultdict(lambda: [0, 0, 0.0])
     by_feature: dict[str, list] = defaultdict(lambda: [0, 0, 0.0])
@@ -41,6 +42,8 @@ def ai_usage(
         "total_calls": total_calls,
         "total_tokens": total_tokens,
         "total_cost": total_cost,
+        "unpriced_calls": unpriced_calls,
+        "cost_is_complete": unpriced_calls == 0,
         "by_model": [
             {"model": k, "calls": v[0], "tokens": v[1], "cost": round(v[2], 4)}
             for k, v in by_model.items()

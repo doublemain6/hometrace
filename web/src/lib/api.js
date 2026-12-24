@@ -10,20 +10,23 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, { method = 'GET', body } = {}) {
+export async function request(path, { method = 'GET', body, responseType = 'json' } = {}) {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 20000)
+  const timeout = setTimeout(() => controller.abort(), 60000)
+  const multipart = body instanceof FormData
+  const sentToken = session.token
   try {
     const response = await fetch(BASE + path, {
       method,
-      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}),
-        ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
+        ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {}) },
+      body: multipart ? body : body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
+    if (response.ok && responseType === 'blob') return await response.blob()
     const data = response.status === 204 ? null : await response.json().catch(() => null)
     if (!response.ok) {
-      if (response.status === 401 && !['/auth/login', '/auth/register'].includes(path)) {
+      if (response.status === 401 && session.token === sentToken && !['/auth/login', '/auth/register'].includes(path)) {
         clearSession()
         window.dispatchEvent(new Event('hometrace:unauthorized'))
       }
@@ -36,6 +39,15 @@ export async function request(path, { method = 'GET', body } = {}) {
   } finally {
     clearTimeout(timeout)
   }
+}
+
+export function privateMedia(src) {
+  return /^\/api\/v1\/(photos|photo-crops)\/[0-9a-f-]+\/content$/i.test(src || '')
+}
+
+export async function imageBlob(src) {
+  if (!privateMedia(src)) throw new ApiError('图片地址无效', 400)
+  return request(src.slice('/api/v1'.length), { responseType: 'blob' })
 }
 
 export function queryString(values) {

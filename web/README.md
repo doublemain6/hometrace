@@ -1,6 +1,6 @@
 # HomeTrace Web
 
-Vue 3 + Vite，连接真实 FastAPI。当前提供注册/登录、物品清单、手动登记/编辑、位置历史、名称查询、位置筛选及空间管理。页面适配手机宽度；这是 Web 客户端，Android APK 后续由 uni-app 实现。
+Vue 3 + Vite，连接真实 FastAPI。提供登录、物品/空间管理，以及照片上传、框选头像、候选编辑/合并和确认入库。页面适配手机宽度；Android APK 后续由 uni-app 实现。最新说明见 [A 端第三步](../docs/A端第三步.md)。
 
 ## 本地运行
 
@@ -32,6 +32,9 @@ npm run preview
 - src/views/ItemsView.vue：物品清单、名称查询、位置筛选与历史。
 - src/views/SpacesView.vue：空间树、创建/编辑/删除、跳转位置筛选。
 - src/components/ItemEditor.vue：登记和编辑。
+- src/views/RegistrationView.vue：多图上传、任务恢复、候选审核与确认。
+- src/components/CropSelector.vue：鼠标/触摸框选及数值调整。
+- src/components/ProtectedImage.vue：通过 Bearer 获取私有照片，使用 Blob URL 显示，离开页面释放 URL。
 
 此处名称查询使用 A 的 GET /items；B 的语义查询、颜色形状筛选和搬家界面可以独立添加，复用 request 与真实登录状态。
 
@@ -50,4 +53,6 @@ npm run test:e2e
 
 ## 当前边界
 
-照片上传/识图、AI 头像、插画家具地图、家庭邀请、语义搜索和搬家 Web 页面仍未实现。已有后端的 AI 功能仍为 Mock。所有界面数量与清单来自实际 API，不使用静态演示列表冒充业务数据。
+照片上传、裁剪头像、候选合并、人工确认与入库已实现。视觉模型适配器需配置实际服务，默认手动模式不产生识别候选；B 的向量/语言能力仍为 Mock。家具地图、家庭邀请、语义搜索和搬家 Web 页面尚待实现。所有界面清单来自实际 API。
+
+本轮 8 项桌面/手机浏览器测试通过，新增多图上传、真实框选、任务恢复、候选合并、确认后头像显示；对应测试图片为合成色块，不上传真实家庭照片到公开仓库。

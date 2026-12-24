@@ -12,6 +12,7 @@ from ..utils import build_path
 from .idempotency import lock_household, remember, replay
 from .search_index import reindex, remove
 from .space_service import get_space
+from .photo_service import validate_avatar
 
 
 def get_item(db: Session, household_id: uuid.UUID, item_id: uuid.UUID, *, lock=False) -> Item:
@@ -49,17 +50,24 @@ def create_item(db: Session, household_id: uuid.UUID, member_id: uuid.UUID, req:
     if cached is not None:
         return cached
     values = req.model_dump(exclude={"idempotency_key"})
-    if req.current_space_id is not None:
-        get_space(db, household_id, req.current_space_id)
-    item = Item(household_id=household_id, **values, version=0, last_confirmed_at=datetime.now(timezone.utc))
-    db.add(item)
-    db.flush()
-    _history(db, item, None, None, member_id, {"source": "manual_registration"})
-    reindex(db, item.id, household_id)
+    item = create_record(db, household_id, member_id, values, {"source": "manual_registration"})
     result = as_dict(db, item)
     remember(db, household_id, "item-create", req.idempotency_key, payload, result)
     db.commit()
     return result
+
+
+def create_record(db: Session, household_id: uuid.UUID, member_id: uuid.UUID, values: dict, evidence: dict):
+    """登记共同入口；不提交事务，供批量照片确认原子使用。"""
+    if values.get("current_space_id") is not None:
+        get_space(db, household_id, values["current_space_id"])
+    validate_avatar(db, household_id, values.get("avatar_url"))
+    item = Item(household_id=household_id, **values, version=0, last_confirmed_at=datetime.now(timezone.utc))
+    db.add(item)
+    db.flush()
+    _history(db, item, None, None, member_id, evidence)
+    reindex(db, item.id, household_id)
+    return item
 
 
 def update_item(db: Session, household_id: uuid.UUID, member_id: uuid.UUID, item_id: uuid.UUID, req: ItemPatch):
@@ -67,6 +75,7 @@ def update_item(db: Session, household_id: uuid.UUID, member_id: uuid.UUID, item
     item = get_item(db, household_id, item_id, lock=True)
     _check_version(item, req.expected_version)
     changes = req.model_dump(exclude_unset=True, exclude={"expected_version"})
+    validate_avatar(db, household_id, changes.get("avatar_url"))
     if changes.get("current_space_id") is not None:
         get_space(db, household_id, changes["current_space_id"])
     old_space_id, old_path = item.current_space_id, build_path(db, item.current_space_id)

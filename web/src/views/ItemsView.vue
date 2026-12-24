@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ArrowRight, Check, Clock3, History, MapPin, Package, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Camera, Check, Clock3, History, MapPin, Package, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-vue-next'
 import ItemEditor from '../components/ItemEditor.vue'
+import ProtectedImage from '../components/ProtectedImage.vue'
 import { colors, flattenSpaces, formatTime, queryString, request } from '../lib/api.js'
 
 const items = ref([])
@@ -69,7 +70,7 @@ onMounted(async () => { await Promise.all([loadItems(), loadSpaces()]).catch(e =
 
 <template>
   <section>
-    <div class="page-heading"><div><span class="eyebrow">MY BELONGINGS</span><h1>物品清单<span class="heading-dot">.</span></h1><p>放好每一件小物品，留住生活的秩序感。</p></div><button class="button primary" @click="edit()"><Plus :size="18" />登记物品</button></div>
+    <div class="page-heading"><div><span class="eyebrow">MY BELONGINGS</span><h1>物品清单<span class="heading-dot">.</span></h1><p>放好每一件小物品，留住生活的秩序感。</p></div><div class="page-heading-actions"><RouterLink class="button primary" to="/registration"><Camera :size="18" />拍照登记</RouterLink><button class="button secondary" @click="edit()"><Plus :size="18" />登记物品</button></div></div>
     <div class="inventory-summary"><span class="summary-symbol"><Package :size="25" /></span><div><strong>{{ total }}<small> 件物品档案</small></strong><p>{{ q || spaceId ? '当前筛选结果' : '每一份记录，都是下一次找到的线索。' }}</p></div><span class="summary-decoration" aria-hidden="true"><Package :size="55" :stroke-width="0.8" /><span></span></span></div>
     <form class="filter-bar" @submit.prevent="applyFilter"><div class="search-input"><Search :size="18" /><input v-model="q" aria-label="搜索物品名称" placeholder="输入物品名称，找找它在哪里…" /><button class="search-submit" type="submit">搜索</button></div><div class="space-filter"><SlidersHorizontal :size="16" /><select v-model="spaceId" aria-label="筛选放置位置" @change="applyFilter"><option value="">全部位置</option><option v-for="space in spaces" :key="space.id" :value="space.id">{{ space.location_path }}</option></select></div></form>
     <p v-if="notice" class="success-message" role="status"><Check :size="16" />{{ notice }}<button class="icon-button" aria-label="关闭提示" @click="notice = ''"><X :size="14" /></button></p>
@@ -78,7 +79,7 @@ onMounted(async () => { await Promise.all([loadItems(), loadSpaces()]).catch(e =
     <div v-else-if="!items.length && !error" class="empty-state"><span class="empty-icon"><Package :size="40" :stroke-width="1.2" /></span><h2>{{ q || spaceId ? '没有找到匹配的物品' : '给第一件物品一个归处' }}</h2><p>{{ q || spaceId ? '换个名称或位置再试试，也可以清除筛选。' : '先建立收纳空间，再记录名称、颜色和放置位置。' }}</p><button v-if="q || spaceId" class="button secondary" @click="q = ''; spaceId = ''; applyFilter()">清除筛选</button><button v-else class="button primary" @click="edit()"><Plus :size="17" />登记第一件物品</button></div>
     <div v-else-if="items.length" class="item-grid" :aria-busy="loading">
       <article v-for="item in items" :key="item.id" class="item-card">
-        <div class="item-visual" :class="item.colors.includes('red') ? 'tint-rose' : item.colors.includes('blue') ? 'tint-blue' : 'tint-sage'"><img v-if="item.avatar_url" :src="item.avatar_url" :alt="item.name" loading="lazy" /><Package v-else :size="58" :stroke-width="1.1" /><span class="quantity-badge">{{ item.quantity }} {{ item.unit }}</span></div>
+        <div class="item-visual" :class="item.colors.includes('red') ? 'tint-rose' : item.colors.includes('blue') ? 'tint-blue' : 'tint-sage'"><ProtectedImage v-if="item.avatar_url" :src="item.avatar_url" :alt="item.name" /><Package v-else :size="58" :stroke-width="1.1" /><span class="quantity-badge">{{ item.quantity }} {{ item.unit }}</span></div>
         <div class="item-card-content"><div class="item-meta"><span>{{ item.category || '未分类' }}</span><span v-if="item.shape">{{ item.shape }}</span></div><h2>{{ item.name }}</h2><p class="item-location"><MapPin :size="14" /><span>{{ item.location_path || '尚未指定位置' }}</span></p><div class="item-tags"><span v-for="color in item.colors" :key="color" class="chip"><i :style="{ backgroundColor: colors.find(c => c.value === color)?.hex || '#bbb' }"></i>{{ colorName(color) }}</span><span v-for="tag in item.tags.slice(0, 2)" :key="tag" class="tag-chip">{{ tag }}</span></div><p v-if="item.description" class="item-description">{{ item.description }}</p><div class="item-card-footer"><span><Clock3 :size="12" />{{ formatTime(item.last_confirmed_at).split(' ')[0] }}</span><div><button class="icon-button" :aria-label="`查看${item.name}的位置历史`" @click="showHistory(item)"><History :size="16" /></button><button class="icon-button" :aria-label="`编辑${item.name}`" @click="edit(item)"><Pencil :size="16" /></button><button class="icon-button danger-hover" :disabled="deletingId === item.id" :aria-label="`删除${item.name}`" @click="remove(item)"><Trash2 :size="16" /></button></div></div></div>
       </article>
     </div>

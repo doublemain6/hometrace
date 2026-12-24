@@ -22,6 +22,8 @@ unpackage/
 coverage/
 web/test-results/
 web/playwright-report/
+mobile/test-results/
+mobile/playwright-report/
 *.log
 
 # Local data and uploads

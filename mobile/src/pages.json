@@ -1,0 +1,17 @@
+{
+  "pages": [
+    { "path": "pages/items/index", "style": { "navigationBarTitleText": "寻家 · 物品" } },
+    { "path": "pages/auth/index", "style": { "navigationBarTitleText": "欢迎回家" } },
+    { "path": "pages/spaces/index", "style": { "navigationBarTitleText": "收纳空间" } },
+    { "path": "pages/registration/index", "style": { "navigationBarTitleText": "拍照登记" } },
+    { "path": "pages/item-edit/index", "style": { "navigationBarTitleText": "物品档案" } },
+    { "path": "pages/candidate/index", "style": { "navigationBarTitleText": "确认物品信息" } },
+    { "path": "pages/settings/index", "style": { "navigationBarTitleText": "连接与账号" } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "寻家 HomeTrace",
+    "navigationBarBackgroundColor": "#f6f5ef",
+    "backgroundColor": "#f6f5ef"
+  }
+}

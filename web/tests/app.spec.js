@@ -175,6 +175,60 @@ test('furniture map shares layout across visits and opens items in nested locati
   await expect(page.locator('.map-detail')).toContainText('抽屉钥匙')
 })
 
+test('moving workflow reuses photo candidates and updates only confirmed existing items', async ({ page }) => {
+  await register(page)
+  const token = await page.evaluate(() => sessionStorage.getItem('hometrace.access-token')), headers = { Authorization:'Bearer ' + token }
+  const homes = await (await page.request.get('/api/v1/spaces/tree', {headers})).json()
+  const created = []
+  for (const name of ['红色盒子','剪刀']) {
+    created.push(await (await page.request.post('/api/v1/items', { headers, data:{ name, quantity:name==='红色盒子'?2:1,
+      colors:['red'], shape:'方形', current_space_id:homes[0].id, idempotency_key:randomUUID() } })).json())
+  }
+  await page.getByRole('link',{name:'搬家核验',exact:true}).click()
+  await page.getByRole('button',{name:'创建搬家清单',exact:true}).click()
+  await expect(page.locator('.workflow-stats')).toContainText('清单 2')
+  await page.getByRole('link',{name:'拍照核验这批物品'}).click()
+  const image = await page.evaluate(() => {
+    const canvas=document.createElement('canvas');canvas.width=120;canvas.height=80
+    canvas.getContext('2d').fillRect(0,0,120,80);return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await page.getByLabel('选择上传照片').setInputFiles({name:'moving-test.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')})
+  await page.getByRole('button',{name:'开始手动框选'}).click()
+  await page.getByRole('button',{name:'框选第一件物品'}).click()
+  const editor=page.getByRole('dialog',{name:'框选一件物品'})
+  await editor.getByLabel(/物品名称/).fill('红色盒子')
+  for (const [label,value] of [['左边界百分比','0'],['上边界百分比','0'],['右边界百分比','100'],['下边界百分比','100']]) {
+    await editor.getByRole('spinbutton',{name:label}).fill(value)
+  }
+  await editor.getByRole('button',{name:'保存候选'}).click()
+  await page.getByRole('button',{name:'提交搬家核验 1 件'}).click()
+  const entry=page.locator('.moving-entry').filter({hasText:'红色盒子'})
+  await expect(entry).toContainText('照片候选')
+  await expect(entry).toContainText('旧清单数量 2')
+  const first=created[0]
+  expect((await (await page.request.get('/api/v1/items/'+first.id,{headers})).json()).current_space_id).toBe(homes[0].id)
+  page.once('dialog',dialog=>dialog.accept())
+  await entry.getByRole('button',{name:'已找到，确认新位置'}).click()
+  await expect(entry).toContainText('已找到并更新')
+  expect((await (await page.request.get('/api/v1/items',{headers})).json()).total).toBe(2)
+  const remaining=page.locator('.moving-entry').filter({hasText:'剪刀'})
+  await expect(remaining).toContainText('待核验')
+  page.once('dialog',dialog=>dialog.accept())
+  await remaining.getByRole('button',{name:'没有搬走'}).click()
+  await expect(remaining).toContainText('未搬走')
+  page.once('dialog',dialog=>dialog.accept())
+  await page.getByRole('button',{name:'完成本次搬家'}).click()
+  await expect(page.locator('.pill').getByText('已完成',{exact:true})).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  await page.screenshot({path:test.info().outputPath('moving-workflow.png'),fullPage:true})
+  await page.getByRole('link',{name:'智能找物',exact:true}).click()
+  await page.getByLabel('想找什么？').fill('红色盒子')
+  await page.getByRole('button',{name:'按名称查找'}).click()
+  await expect(page.getByRole('heading',{name:'找到 1 件档案'})).toBeVisible()
+  await page.getByRole('link',{name:'在地图中定位'}).click()
+  await expect(page.locator('.map-detail')).toContainText('红色盒子')
+})
+
 test('invalid session returns to login and no prior household data leaks', async ({ page }) => {
   await register(page, '第一个家庭')
   await page.getByRole('button', { name: '登记物品', exact: true }).click()

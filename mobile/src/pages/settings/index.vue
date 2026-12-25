@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { clearSession, confirmAction, home, initialize, notify, request, session, setEndpoint } from '../../lib/client.js'
+import { clearSession, confirmAction, go, home, initialize, notify, request, session, setEndpoint } from '../../lib/client.js'
 const endpoint = ref(''), busy = ref(false)
 function login() { uni.reLaunch({ url: '/pages/auth/index' }) }
 onShow(() => { initialize(); endpoint.value = session.endpoint })
@@ -34,6 +34,7 @@ async function logout() {
     <view class="card"><text class="section-title">当前账号</text>
       <text class="subtitle">{{ session.user ? session.user.display_name + ' · ' + session.user.household_name : '尚未登录' }}</text>
       <text class="muted small">本版不持久保存密码或登录令牌。服务器地址会保留，重新启动应用后需要登录。</text>
+      <button v-if="session.token" class="secondary" @click="go('/pages/ai-usage/index')">查看 AI 用量与费用</button>
       <button v-if="session.token" class="danger" :disabled="busy" :loading="busy" @click="logout">退出登录</button>
       <button v-else class="secondary" @click="login">去登录</button>
     </view>

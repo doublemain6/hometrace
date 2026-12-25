@@ -10,6 +10,7 @@ from ..schemas.move import (
     ConfirmationsRequest,
     ConfirmationsResponse,
     MoveCreateRequest,
+    MovePatch,
     MoveSessionOut,
     ObservationRequest,
     ObservationResponse,
@@ -44,12 +45,9 @@ def get_move(move_id: uuid.UUID, db: Session = Depends(get_db), user: dict = Dep
 
 
 @router.patch("/{move_id}", response_model=MoveSessionOut)
-def update_move(move_id: uuid.UUID, body: dict, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def update_move(move_id: uuid.UUID, body: MovePatch, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     session = _get_session(db, user["household_id"], move_id)
-    if "status" in body:
-        session.status = body["status"]
-    db.commit()
-    return move_service.get_session_out(db, session, with_items=False)
+    return move_service.update_status(db, user["household_id"], session, body.status)
 
 
 @router.post("/{move_id}/observations", response_model=ObservationResponse)

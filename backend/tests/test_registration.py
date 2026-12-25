@@ -190,7 +190,8 @@ def test_unconfigured_ai_never_creates_fake_results(client):
     assert job(client, [photo])["candidates"] == []
 
 
-def test_configured_vision_adapter_parses_coordinates_and_real_usage(client, monkeypatch):
+def test_configured_vision_adapter_parses_coordinates_and_real_usage(client, db, monkeypatch):
+    from app.services import ai_gateway
     photo = upload(client)
     monkeypatch.setattr(settings, "vision_provider", "openai-compatible")
     monkeypatch.setattr(settings, "vision_base_url", "http://127.0.0.1:11434/v1")
@@ -201,10 +202,11 @@ def test_configured_vision_adapter_parses_coordinates_and_real_usage(client, mon
         seen.append(json.loads(request.content))
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"items": [{"name": "红盒", "bbox": [0, 0, .5, 1]}]})}}],
                                         "usage": {"prompt_tokens": 120, "completion_tokens": 30}})
-    monkeypatch.setattr(vision.httpx, "Client", lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs))
+    monkeypatch.setattr(ai_gateway.httpx, "Client", lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs))
     # 只对本地模拟传输测试适配器，不请求真实云端。
     path = next(Path(settings.photo_directory).glob("*.jpg"))
-    rows, usage = vision.extract(path, photo["id"])
+    with ai_gateway.metered(db, DEMO_HOUSEHOLD_ID, "photo_extraction"):
+        rows, usage = vision.extract(path, photo["id"])
     assert rows[0]["bbox"] == [0, 0, .5, 1]
     assert usage["request_tokens"] == 120 and usage["response_tokens"] == 30
     assert usage["status"] == "unpriced"

@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE ai_usage_logs ALTER COLUMN estimated_cost TYPE NUMERIC(16,8);
+COMMIT;

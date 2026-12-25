@@ -12,8 +12,10 @@ const capabilities = ref({ ai_available: false, max_photos: 8, max_photo_bytes: 
 const job = ref(null), jobId = ref(''), locationId = ref(''), selected = ref([]), busy = ref(false), loading = ref(false), uploadStatus = ref('')
 const labels = { queued: '等待识别', processing: '正在识别', ready: '待确认', confirmed: '已入库', failed: '未完成' }
 const pending = computed(() => ['queued', 'processing'].includes(job.value?.status))
+const moveId = ref('')
+const movingId = computed(() => job.value?.move_session_id || moveId.value)
 let visible = false, timer = null, sequence = 0
-onLoad(options => { jobId.value = options.id || '' })
+onLoad(options => { jobId.value = options.id || ''; moveId.value = options.moveId || ''; locationId.value = options.targetSpaceId || '' })
 onShow(async () => {
   visible = true
   if (!requireSession()) return
@@ -68,7 +70,7 @@ async function create(mode, existing = false) {
   if (mode === 'ai' && !await confirmAction('将这组照片发送给已配置的 AI 服务提取物品，可能产生调用费用。是否继续？')) return
   busy.value = true
   try {
-    const payload = { photo_ids: source.map(p => p.id), current_space_id: existing ? job.value.current_space_id : locationId.value || null, mode }
+    const payload = { photo_ids: source.map(p => p.id), current_space_id: existing ? job.value.current_space_id : locationId.value || null, mode, move_session_id: movingId.value || null }
     const data = await request('/registration-jobs', { method: 'POST', body: { ...payload, idempotency_key: keyFor('registration-create', payload) } })
     update(data); await loadJob()
   } catch (e) { notify(e) } finally { busy.value = false }
@@ -93,6 +95,17 @@ async function remove(candidate) {
   await changeJob('/candidates/' + candidate.id + '?expected_version=' + job.value.version, undefined, 'DELETE')
 }
 async function confirm() {
+  if (movingId.value) {
+    if (busy.value || !selected.value.length || !await confirmAction('将选中候选与旧清单核验？比对后仍需逐件确认，不会新建物品。')) return
+    const payload = { registration_job_id: job.value.id, expected_job_version: job.value.version,
+      candidate_ids: [...selected.value], target_space_id: job.value.current_space_id || locationId.value || null }
+    busy.value = true
+    try {
+      await request('/moves/' + movingId.value + '/observations', { method: 'POST', body: { ...payload, idempotency_key: keyFor('moving-observe:' + movingId.value, payload) } })
+      uni.redirectTo({ url: '/pages/moves/index?id=' + movingId.value })
+    } catch (e) { notify(e) } finally { busy.value = false }
+    return
+  }
   if (busy.value || !selected.value.length || !await confirmAction('确认登记 ' + selected.value.length + ' 件物品？本任务随后结束，未勾选候选不会入库。')) return
   const payload = { expected_version: job.value.version, candidate_ids: [...selected.value] }
   busy.value = true
@@ -102,11 +115,12 @@ async function confirm() {
   } catch (e) { notify(e); if (e.status === 409) await loadJob().catch(notify) }
   finally { busy.value = false }
 }
-function fresh() { uni.reLaunch({ url: '/pages/registration/index' }) }
+function fresh() { uni.reLaunch({ url: '/pages/registration/index' + (movingId.value ? '?moveId=' + movingId.value + '&targetSpaceId=' + (job.value?.current_space_id || locationId.value) : '') }) }
+function returnToMove() { uni.redirectTo({ url: '/pages/moves/index?id=' + movingId.value }) }
 </script>
 <template>
   <view class="page with-nav">
-    <PageHead title="把物品，收进记忆" subtitle="拍下它，标出位置，下次不用翻箱倒柜。" />
+    <PageHead :title="movingId ? '搬到新家，再核对一次' : '把物品，收进记忆'" :subtitle="movingId ? '这些照片用于核验旧清单，不会重复登记物品。' : '拍下它，标出位置，下次不用翻箱倒柜。'" /><button v-if="movingId" class="text-button" @click="returnToMove">返回搬家任务 ›</button>
     <view v-if="loading && !job" class="empty">正在读取登记信息…</view>
     <template v-else-if="!job">
       <view class="card">
@@ -137,7 +151,7 @@ function fresh() { uni.reLaunch({ url: '/pages/registration/index' }) }
           <text class="muted small block">{{ candidate.source === 'vision' ? 'AI 提取，待人工核对' : '手动框选' }}</text>
           <view class="head-row"><button class="text-button" :disabled="busy" @click="edit(candidate)">查看头像范围 / 编辑</button><button class="text-button danger-text" :disabled="busy" @click="remove(candidate)">移除</button></view>
         </view>
-        <view class="card"><text class="section-title">03 / 确认收好</text><text class="muted subtitle small">已勾选 {{ selected.length }} 件；未确认候选不会进入正式物品清单。</text><button class="secondary" :disabled="busy || selected.length < 2" @click="merge">合并为同一件物品</button><button class="primary" :disabled="busy || !selected.length" :loading="busy" @click="confirm">确认入库（{{ selected.length }}）</button></view>
+        <view class="card"><text class="section-title">{{ movingId ? '03 / 比对旧清单' : '03 / 确认收好' }}</text><text class="muted subtitle small">已勾选 {{ selected.length }} 件；未确认候选不会进入正式物品清单。</text><button class="secondary" :disabled="busy || selected.length < 2" @click="merge">合并为同一件物品</button><button class="primary" :disabled="busy || !selected.length" :loading="busy" @click="confirm">{{ movingId ? '提交搬家核验' : '确认入库' }}（{{ selected.length }}）</button></view>
       </view>
     </template>
     <MobileNav active="registration" />

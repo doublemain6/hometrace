@@ -27,6 +27,7 @@ class JobCreate(InputModel):
     photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=8)
     current_space_id: uuid.UUID | None = None
     mode: Literal["manual", "ai"] = "manual"
+    move_session_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def unique_photos(self):

@@ -6,12 +6,15 @@ from fastapi.encoders import jsonable_encoder
 from ..db import SessionLocal
 from ..errors import fail
 from ..models.registration import Observation, RegistrationJob
+from ..models.move_plan import MovePhotoJob
+from ..models.search_move import MoveSession
 from ..models.search_move import AiUsageLog
 from ..schemas.registration import CandidateFields
 from ..config import settings
 from . import item_service, photo_service, vision
 from .idempotency import lock_household, remember, replay
 from .space_service import get_space
+from .ai_gateway import mark_failed, metered
 
 
 def get_job(db, household_id, job_id):
@@ -31,7 +34,9 @@ def editable(db, household_id, job_id, version):
 
 
 def job_out(db, job):
+    binding = db.get(MovePhotoJob, job.id)
     return {"id": str(job.id), "status": job.status, "mode": job.mode, "version": job.version,
+            "move_session_id": str(binding.move_session_id) if binding else None,
             "current_space_id": str(job.current_space_id) if job.current_space_id else None,
             "photos": [photo_service.photo_out(*photo_service.get_photo(db, job.household_id, uuid.UUID(pid))) for pid in job.photo_ids],
             "candidates": job.candidates, "item_ids": job.item_ids, "error": job.error,
@@ -50,11 +55,20 @@ def create_job(db, household_id, member_id, req):
         get_space(db, household_id, req.current_space_id)
     if req.mode == "ai" and not vision.available():
         fail(503, "AI_UNAVAILABLE", "识图服务未配置，请使用手动框选")
+    if req.move_session_id:
+        move = db.get(MoveSession, req.move_session_id)
+        if move is None or move.household_id != household_id:
+            fail(404, "NOT_FOUND", "搬家任务不存在")
+        if move.status in {"completed", "cancelled"}:
+            fail(409, "CONFLICT", "已结束的搬家任务不能继续识别")
     job = RegistrationJob(household_id=household_id, member_id=member_id,
                           current_space_id=req.current_space_id, photo_ids=[str(p) for p in req.photo_ids],
                           mode=req.mode, status="queued" if req.mode == "ai" else "ready")
     db.add(job)
     db.flush()
+    if req.move_session_id:
+        db.add(MovePhotoJob(registration_job_id=job.id, move_session_id=req.move_session_id))
+        db.flush()
     result = job_out(db, job)
     remember(db, household_id, "registration-create", req.idempotency_key, payload, result)
     db.commit()
@@ -128,6 +142,8 @@ def merge(db, household_id, job_id, req):
 def confirm(db, household_id, member_id, job_id, req):
     lock_household(db, household_id)
     job = get_job(db, household_id, job_id)
+    if db.get(MovePhotoJob, job_id):
+        fail(409, "CONFLICT", "这是搬家核验候选，请在搬家任务中确认，不会新建重复物品")
     operation, payload = f"registration-confirm:{job_id}", req.model_dump(mode="json")
     cached = replay(db, household_id, operation, req.idempotency_key, payload)
     if cached is not None:
@@ -179,9 +195,11 @@ def process_job(job_id):
                 _, meta = photo_service.get_photo(db, job.household_id, uuid.UUID(pid))
                 path = photo_service.file_path(meta.storage_key)
                 db.commit()  # 不在远程调用期间占用行锁。
-                extracted, usage = vision.extract(path, pid)
-                db.add(AiUsageLog(household_id=job.household_id, feature="photo_extraction", provider="openai-compatible",
-                                  model=settings.vision_model, **usage))
+                with metered(db, job.household_id, "photo_extraction") as meter:
+                    extracted, usage = vision.extract(path, pid)
+                if not meter["logs"]:
+                    db.add(AiUsageLog(household_id=job.household_id, feature="photo_extraction", provider="openai-compatible",
+                                      model=settings.vision_model, **usage))
                 db.commit()
                 for value in extracted:
                     parsed = CandidateFields.model_validate(value)
@@ -200,8 +218,11 @@ def process_job(job_id):
             if job.status == "processing":
                 job.status, job.error = "failed", "识别未完成，可切换手动框选；不会自动重新调用模型。"
                 usage = {**error.usage, "status": "failed"} if isinstance(error, vision.VisionResultError) else {"status": "failed"}
-                db.add(AiUsageLog(household_id=job.household_id, feature="photo_extraction", provider="openai-compatible",
-                                  model=settings.vision_model, error="vision_request_failed", **usage))
+                if "meter" in locals() and meter["logs"]:
+                    mark_failed(meter, "vision_request_failed")
+                else:
+                    db.add(AiUsageLog(household_id=job.household_id, feature="photo_extraction", provider="openai-compatible",
+                                      model=settings.vision_model, error="vision_request_failed", **usage))
                 db.commit()
 
 

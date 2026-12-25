@@ -11,7 +11,8 @@ import { session } from '../lib/session.js'
 const route = useRoute(), router = useRouter()
 const capabilities = ref({ ai_available: false, max_photos: 8, max_photo_bytes: 10485760 })
 const spaces = ref([]), photos = ref([]), recent = ref([]), job = ref(null)
-const locationId = ref(''), selected = ref([]), editing = ref(null), editorOpen = ref(false)
+const locationId = ref(typeof route.query.target_space_id === 'string' ? route.query.target_space_id : ''), selected = ref([]), editing = ref(null), editorOpen = ref(false)
+const movingId = computed(() => job.value?.move_session_id || route.query.move_id || '')
 const busy = ref(false), error = ref(''), loading = ref(false), uploadStatus = ref('')
 const confirmedCount = computed(() => job.value?.item_ids?.length || 0)
 const pending = computed(() => ['queued', 'processing'].includes(job.value?.status))
@@ -74,9 +75,9 @@ async function create(mode, existingPhotos = null) {
   try {
     const data = await request('/registration-jobs', { method: 'POST', body: {
       idempotency_key: createKey, photo_ids: (existingPhotos || photos.value).map(p => p.id),
-      current_space_id: existingPhotos ? job.value.current_space_id : locationId.value || null, mode,
+      current_space_id: existingPhotos ? job.value.current_space_id : locationId.value || null, mode, move_session_id: movingId.value || null,
     } })
-    await router.push(`/registration/${data.id}`)
+    await router.push({ path: `/registration/${data.id}`, query: movingId.value ? { move_id: movingId.value, target_space_id: locationId.value } : {} })
     await loadRecent()
   } catch (e) { error.value = e.message }
   finally { busy.value = false }
@@ -98,6 +99,16 @@ async function merge() {
   finally { busy.value = false }
 }
 async function confirm() {
+  if (movingId.value) {
+    busy.value = true; error.value = ''
+    try {
+      await request(`/moves/${movingId.value}/observations`, { method: 'POST', body: { idempotency_key: confirmKey,
+        registration_job_id: job.value.id, expected_job_version: job.value.version, candidate_ids: selected.value,
+        target_space_id: job.value.current_space_id || locationId.value || null } })
+      await router.push(`/moves/${movingId.value}`)
+    } catch (e) { error.value = e.message } finally { busy.value = false }
+    return
+  }
   busy.value = true; error.value = ''
   try {
     await request(`/registration-jobs/${job.value.id}/confirm`, { method: 'POST', body: {
@@ -116,8 +127,8 @@ onUnmounted(() => { alive = false; sequence++; clearTimeout(poll) })
 </script>
 
 <template>
-  <section class="registration-page">
-    <div class="page-heading"><div><span class="eyebrow">A LITTLE PICTURE, A CLEARER HOME</span><h1>拍照登记<span class="heading-dot">.</span></h1><p>拍下收纳角落，再为每件物品圈出一个小头像。</p></div><RouterLink v-if="job" class="button secondary" to="/registration"><Plus :size="17" />新建登记</RouterLink></div>
+  <section class="registration-page"><p v-if="movingId" class="success-message">搬家核验模式：这些候选只用于比对旧清单，不会重复登记物品。<RouterLink :to="`/moves/${movingId}`">返回搬家任务</RouterLink></p>
+    <div class="page-heading"><div><span class="eyebrow">A LITTLE PICTURE, A CLEARER HOME</span><h1>拍照登记<span class="heading-dot">.</span></h1><p>拍下收纳角落，再为每件物品圈出一个小头像。</p></div><RouterLink v-if="job" class="button secondary" :to="{ path: '/registration', query: movingId ? { move_id: movingId, target_space_id: locationId } : {} }"><Plus :size="17" />新建登记</RouterLink></div>
     <ol class="registration-steps" aria-label="登记进度"><li :class="{ active: !job }"><span>1</span>上传照片</li><li :class="{ active: job && job.status !== 'confirmed' }"><span>2</span>整理候选</li><li :class="{ active: job?.status === 'confirmed' }"><span>3</span>确认入库</li></ol>
     <p v-if="error" class="error-message" role="alert">{{ error }}<button v-if="job" class="text-button" @click="loadJob(job.id)">刷新任务</button></p>
     <div v-if="loading" class="loading-state" role="status"><span class="spinner"></span>正在读取登记任务…</div>
@@ -138,7 +149,7 @@ onUnmounted(() => { alive = false; sequence++; clearTimeout(poll) })
           <div class="candidate-toolbar"><div><h2>待确认物品 <span>{{ job.candidates.length }}</span></h2><p>可以修改名称和框选范围；同一物品的多角度候选请先合并。</p></div><button class="button secondary" :disabled="busy" @click="edit()"><Plus :size="17" />框选物品</button></div>
           <div v-if="!job.candidates.length" class="empty-state candidate-empty"><Crop :size="36" :stroke-width="1.2" /><h2>从照片里圈出第一件物品</h2><p>点击“框选物品”，拖动选择头像范围，再填写物品信息。</p><button class="button primary" @click="edit()">框选第一件物品</button></div>
           <div v-else class="candidate-grid"><article v-for="candidate in job.candidates" :key="candidate.id" class="candidate-card"><div class="candidate-preview"><CroppedPreview :photo="photoFor(candidate)" :bbox="candidate.bbox" :alt="candidate.fields.name" /><label class="candidate-checkbox"><input v-model="selected" type="checkbox" :value="candidate.id" :disabled="busy" :aria-label="`选择候选 ${candidate.fields.name}`" /></label><span class="pill">{{ candidate.source === 'vision' ? 'AI 建议' : '手动标注' }}</span></div><div class="candidate-card-body"><h3>{{ candidate.fields.name }}</h3><p>{{ candidate.fields.category || '未分类' }}<span v-if="candidate.fields.shape"> · {{ candidate.fields.shape }}</span></p><small>{{ candidate.fields.quantity }} {{ candidate.fields.unit }}<span v-if="candidate.regions.length > 1"> · 已合并 {{ candidate.regions.length }} 个角度</span></small><div class="candidate-card-actions"><button class="text-button" :disabled="busy" :aria-label="`编辑候选 ${candidate.fields.name}`" @click="edit(candidate)"><Pencil :size="14" />编辑</button><button class="icon-button danger-hover" :disabled="busy" :aria-label="`移除候选 ${candidate.fields.name}`" @click="remove(candidate)"><Trash2 :size="15" /></button></div></div></article></div>
-          <div v-if="job.candidates.length" class="confirmation-bar"><span>已选择 <strong>{{ selected.length }}</strong> 个候选</span><div><button class="button secondary" :disabled="busy || selected.length < 2" @click="merge"><Layers :size="16" />合并为同一物品</button><button class="button primary" :disabled="busy || !selected.length" @click="confirm"><Check :size="17" />{{ busy ? '处理中…' : `确认入库 ${selected.length} 件` }}</button></div></div>
+          <div v-if="job.candidates.length" class="confirmation-bar"><span>已选择 <strong>{{ selected.length }}</strong> 个候选</span><div><button class="button secondary" :disabled="busy || selected.length < 2" @click="merge"><Layers :size="16" />合并为同一物品</button><button class="button primary" :disabled="busy || !selected.length" @click="confirm"><Check :size="17" />{{ busy ? '处理中…' : (movingId ? `提交搬家核验 ${selected.length} 件` : `确认入库 ${selected.length} 件`) }}</button></div></div>
         </template>
       </template>
       <CandidateEditor v-if="editorOpen" :job="job" :candidate="editing" :spaces="spaces" @close="editorOpen = false" @saved="candidateSaved" />

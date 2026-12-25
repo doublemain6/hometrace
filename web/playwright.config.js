@@ -24,7 +24,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:8001/health',
       reuseExistingServer: false,
       env: { DATABASE_URL: process.env.E2E_DATABASE_URL || 'postgresql+psycopg2://invalid:invalid@127.0.0.1:1/required_e2e_database',
-        SEED_DEMO: 'false', MOCK_AI: 'true', ALLOW_DEV_TOKEN: 'false', JWT_SECRET_FILE: 'local-data/e2e-jwt-secret',
+        SEED_DEMO: 'false', MOCK_AI: process.env.E2E_REAL_EMBEDDINGS === 'true' ? 'false' : 'true', ALLOW_DEV_TOKEN: 'false', LLM_PROVIDER: 'disabled', JWT_SECRET_FILE: 'local-data/e2e-jwt-secret',
         PHOTO_DIRECTORY: 'local-data/e2e-photos', VISION_PROVIDER: 'manual', PYTHONIOENCODING: 'utf-8' },
     },
     { command: 'npm run dev -- --port 5174 --strictPort', url: 'http://127.0.0.1:5174', reuseExistingServer: false,

@@ -2,15 +2,16 @@ import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, Field
+from .inventory import InputModel
 
 
-class SearchRequest(BaseModel):
-    q: str | None = None
-    name: str | None = None
-    category: str | None = None
-    colors: list[str] = Field(default_factory=list)
-    shape: str | None = None
-    tags: list[str] = Field(default_factory=list)
+class SearchRequest(InputModel):
+    q: str | None = Field(default=None, max_length=1000)
+    name: str | None = Field(default=None, max_length=200)
+    category: str | None = Field(default=None, max_length=100)
+    colors: list[str] = Field(default_factory=list, max_length=20)
+    shape: str | None = Field(default=None, max_length=100)
+    tags: list[str] = Field(default_factory=list, max_length=50)
     limit: int = Field(default=20, ge=1, le=100)
     offset: int = Field(default=0, ge=0)
 

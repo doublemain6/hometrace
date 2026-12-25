@@ -2,6 +2,7 @@ from .core import Household, IdempotencyRecord, Item, Member, Photo, PositionHis
 from .auth import Account, AuthSession
 from .registration import Observation, PhotoCrop, PhotoFile, RegistrationJob
 from .space_map import SpaceMap
+from .move_plan import MovePhotoJob, MovePlan
 from .search_move import (
     AiUsageLog,
     ItemEmbedding,

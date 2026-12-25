@@ -26,7 +26,7 @@ def ai_usage(
     total_calls = len(rows)
     total_tokens = sum(r.total_tokens for r in rows)
     total_cost = round(float(sum(r.estimated_cost or 0 for r in rows)), 4)
-    unpriced_calls = sum(r.provider != "mock" and r.status in {"unpriced", "failed"} for r in rows)
+    unpriced_calls = sum(r.provider not in {"mock", "local"} and r.status in {"unpriced", "failed", "pending"} for r in rows)
 
     by_model: dict[str, list] = defaultdict(lambda: [0, 0, 0.0])
     by_feature: dict[str, list] = defaultdict(lambda: [0, 0, 0.0])
@@ -52,5 +52,10 @@ def ai_usage(
             {"feature": k, "calls": v[0], "tokens": v[1], "cost": round(v[2], 4)}
             for k, v in by_feature.items()
         ],
-        "series": [],  # TODO: 按天分组统计
+        "series": [
+            {"date": day, "calls": len(group), "tokens": sum(r.total_tokens for r in group),
+             "cost": round(sum(float(r.estimated_cost or 0) for r in group), 4)}
+            for day, group in sorted({day: [r for r in rows if r.created_at.date().isoformat() == day]
+                                     for day in {r.created_at.date().isoformat() for r in rows}}.items())
+        ],
     }

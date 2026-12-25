@@ -182,6 +182,67 @@ test('furniture map opens real items and descendants, saves layout, cancels chan
   await expect(page.locator('.map-detail')).toContainText('抽屉钥匙')
 })
 
+test('moving photos verify existing inventory, preserve missing items and avoid duplicate registration', async ({ page }) => {
+  const registered = page.waitForResponse(r => r.url().endsWith('/auth/register') && r.request().method() === 'POST')
+  await register(page)
+  const auth = await (await registered).json(), headers = { Authorization: 'Bearer ' + auth.access_token }
+  const homes = await (await page.request.get('/api/v1/spaces/tree', { headers })).json()
+  async function createItem(name, quantity = 1) {
+    return (await page.request.post('/api/v1/items', { headers, data: { name, quantity, colors: ['red'],
+      shape: '方形', current_space_id: homes[0].id, idempotency_key: randomUUID() } })).json()
+  }
+  const box = await createItem('红色盒子', 2), scissors = await createItem('剪刀')
+  await page.locator('.nav-entry').filter({ hasText: '搬家' }).click()
+  await button(page, '创建搬家清单').click()
+  await expect(page.locator('.moving-summary')).toContainText('清单 2')
+  await expect(button(page, '完成本次搬家')).toHaveAttribute('disabled', 'true')
+  await button(page, '拍照核验这批物品').click()
+  await expect(page.getByText('搬到新家，再核对一次', { exact: true })).toBeVisible()
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width=120; canvas.height=80
+    canvas.getContext('2d').fillRect(0,0,120,80); return canvas.toDataURL('image/png').split(',')[1]
+  })
+  const chooser = page.waitForEvent('filechooser')
+  await button(page, '从相册选择').click()
+  await (await chooser).setFiles({ name:'moving-test.png', mimeType:'image/png', buffer:Buffer.from(png,'base64') })
+  await expect(page.locator('.photo-tile:visible')).toHaveCount(1)
+  await expect(button(page, '开始手动框选')).not.toHaveAttribute('disabled', 'true')
+  await button(page, '开始手动框选').click()
+  await button(page, '框选并添加候选').click()
+  await input(page, '例如：黑色转接头').fill('红色盒子')
+  await button(page, '保存候选，暂不入库').click()
+  await button(page, '提交搬家核验（1）').click(); await confirmModal(page)
+  const entry = page.locator('.moving-entry:visible').filter({ hasText:'红色盒子' })
+  await expect(entry).toContainText('照片候选')
+  await expect(entry).toContainText('旧清单数量 2')
+  let before = await (await page.request.get('/api/v1/items/' + box.id, { headers })).json()
+  expect(before.current_space_id).toBe(homes[0].id)
+  await entry.getByText('已找到，确认新位置', { exact:true }).click(); await confirmModal(page)
+  await expect(entry).toContainText('已找到并更新')
+  await expect(entry).toContainText('新家')
+  const after = await (await page.request.get('/api/v1/items/' + box.id, { headers })).json()
+  expect(after.id).toBe(box.id); expect(after.version).toBe(1); expect(after.current_space_id).not.toBe(homes[0].id)
+  expect((await (await page.request.get('/api/v1/items', { headers })).json()).total).toBe(2)
+  const remaining = page.locator('.moving-entry:visible').filter({ hasText:'剪刀' })
+  await expect(remaining).toContainText('待核验')
+  await remaining.getByText('没有搬走', { exact:true }).click(); await confirmModal(page)
+  await expect(remaining).toContainText('未搬走')
+  await button(page, '完成本次搬家').click(); await confirmModal(page)
+  await expect(page.locator('.badge').getByText('已完成', { exact:true })).toBeVisible()
+  expect((await (await page.request.get('/api/v1/items/' + scissors.id, { headers })).json()).current_space_id).toBe(homes[0].id)
+  await expect(page.locator('.uni-modal')).toBeHidden()
+  await noOverflow(page); await page.screenshot({ path:'test-results/mobile-moving.png', fullPage:true })
+  await page.setViewportSize({ width:320, height:740 }); await noOverflow(page)
+  await page.locator('.nav-entry').filter({ hasText:'物品' }).click()
+  await button(page, '智能找物 / 猜测位置').click()
+  await page.locator('uni-textarea textarea').fill('红色盒子')
+  await button(page, '按名称查找').click()
+  await expect(page.getByText('找到 1 件档案')).toBeVisible()
+  await noOverflow(page)
+  await page.locator('.search-page .map-location-action:visible').getByText('在地图中定位').click()
+  await expect(page.locator('.map-detail')).toContainText('红色盒子')
+})
+
 test('choose photo, edit real crop candidate, confirm once, render private avatar and resume receipt', async ({ page }) => {
   await register(page)
   const png = await page.evaluate(() => {

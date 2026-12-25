@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import get_current_user
-from ..schemas.inventory import HistoryOut, ItemCreate, ItemList, ItemMove, ItemOut, ItemPatch
+from ..schemas.inventory import HistoryOut, ItemCreate, ItemList, ItemMove, ItemOut, ItemPatch, ItemBatchMove
 from ..services import item_service as service
 
 router = APIRouter(prefix="/items", tags=["items"])
@@ -21,6 +21,11 @@ def list_items(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0
 @router.post("", response_model=ItemOut, status_code=201)
 def create_item(req: ItemCreate, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     return service.create_item(db, user["household_id"], user["member_id"], req)
+
+
+@router.post("/batch-move", response_model=ItemList)
+def batch_move(req: ItemBatchMove, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    return service.batch_relocate(db, user["household_id"], user["member_id"], req)
 
 
 @router.get("/{item_id}", response_model=ItemOut)

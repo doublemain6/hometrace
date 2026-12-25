@@ -485,3 +485,13 @@ textarea { resize: vertical; }
   .recent-jobs > a { gap: 9px; padding: 12px; }
   .registration-done h2 { font-size: 21px; }
 }
+.furniture-workspace.unified-web-map { display: block; max-height: 65vh; min-height: 380px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 18px; padding: 15px; }
+.unified-web-map .map-detail { margin-top: 20px; }
+.unified-web-map .map-item { user-select: none; touch-action: pan-y; cursor: grab; }
+.unified-web-map .furniture-tile { touch-action: none; user-select: none; }
+.unified-web-map.carrying { touch-action: none; }
+.web-parent-gate { padding: 16px; border: 2px dashed #9cab8d; border-radius: 14px; background: #edf1e5; margin-bottom: 20px; user-select: none; }
+.hovering { outline: 3px solid #d99846; background: #fff0c8 !important; }
+.web-map-ghost { position: fixed; z-index: 200; transform: translate(-50%,-120%); pointer-events: none; background: #fff8e9; border: 2px solid #81996c; border-radius: 12px; padding: 16px; box-shadow: 0 8px 24px #37452f33; }
+.batch-item-select { padding: 10px; display: flex; gap: 9px; align-items: center; }
+.batch-item-select input { width: 18px; height: 18px; }

@@ -23,6 +23,7 @@ class SpacePatch(InputModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     kind: SpaceKind | None = None
     parent_id: uuid.UUID | None = None
+    expected_parent_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def check_patch(self):
@@ -118,6 +119,23 @@ class ItemMove(InputModel):
     expected_version: int = Field(ge=0, strict=True)
     idempotency_key: uuid.UUID
     evidence: dict = Field(default_factory=dict)
+
+
+class BatchMoveEntry(InputModel):
+    item_id: uuid.UUID
+    expected_version: int = Field(ge=0, strict=True)
+
+
+class ItemBatchMove(InputModel):
+    items: list[BatchMoveEntry] = Field(min_length=1, max_length=100)
+    new_space_id: uuid.UUID
+    idempotency_key: uuid.UUID
+
+    @model_validator(mode="after")
+    def unique_items(self):
+        if len({entry.item_id for entry in self.items}) != len(self.items):
+            raise ValueError("物品不能重复选择")
+        return self
 
 
 class ItemOut(ItemFields):

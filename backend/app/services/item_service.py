@@ -151,6 +151,29 @@ def delete_item(db: Session, household_id: uuid.UUID, item_id: uuid.UUID, expect
     db.commit()
 
 
+def batch_relocate(db, household_id, member_id, req):
+    lock_household(db, household_id)
+    payload = req.model_dump(mode="json")
+    cached = replay(db, household_id, "items-batch-move", req.idempotency_key, payload)
+    if cached is not None:
+        return cached
+    get_space(db, household_id, req.new_space_id)
+    records = []
+    # Validate every row before changing any; a stale selection fails the entire batch.
+    for entry in sorted(req.items, key=lambda row: str(row.item_id)):
+        item = get_item(db, household_id, entry.item_id, lock=True)
+        _check_version(item, entry.expected_version)
+        records.append(item)
+    for item in records:
+        if item.current_space_id != req.new_space_id:
+            move_item(db, item.id, req.new_space_id, item.version, household_id=household_id,
+                member_id=member_id, evidence={"source": "batch_move"})
+    result = {"results": [as_dict(db, item) for item in records], "total": len(records)}
+    remember(db, household_id, "items-batch-move", req.idempotency_key, payload, result)
+    db.commit()
+    return result
+
+
 def list_items(db: Session, household_id: uuid.UUID, limit: int, offset: int, space_id=None, q=None):
     conditions = [Item.household_id == household_id]
     if space_id is not None:

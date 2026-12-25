@@ -12,6 +12,8 @@ class SearchRequest(InputModel):
     colors: list[str] = Field(default_factory=list, max_length=20)
     shape: str | None = Field(default=None, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=50)
+    space_id: uuid.UUID | None = None
+    include_descendants: bool = True
     limit: int = Field(default=20, ge=1, le=100)
     offset: int = Field(default=0, ge=0)
 

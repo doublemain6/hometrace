@@ -34,7 +34,9 @@ def create_session(db: Session, household_id: uuid.UUID, req, member_id: uuid.UU
     if target_id:
         get_space(db, household_id, target_id)
     elif req.new_home_name:
-        target = Space(household_id=household_id, name=req.new_home_name, kind="home")
+        from .household_root import ensure_root
+        root = ensure_root(db, household_id)
+        target = Space(household_id=household_id, parent_id=root.id, name=req.new_home_name, kind="room")
         db.add(target); db.flush(); target_id = target.id
     if req.source_space_id and target_id in descendant_ids(db, household_id, req.source_space_id):
         fail(400, "INVALID_REQUEST", "搬入位置不能在搬出位置里面")

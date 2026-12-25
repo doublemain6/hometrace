@@ -36,14 +36,14 @@ def test_registration_search_and_space_tree(client, db):
     drawer = space(client, "左侧抽屉", "drawer", desk["id"])
     created = item(client, drawer["id"])
     assert created["colors"] == ["red"]
-    assert created["location_path"] == "旧家 / 书房 / 书桌 / 左侧抽屉"
+    assert created["location_path"] == "测试家庭 / 旧家 / 书房 / 书桌 / 左侧抽屉"
     result = client.post(f"{API}/search", json={"colors": ["red"], "shape": "圆形"}).json()
     assert result["total"] == 1
     assert result["results"][0]["item_id"] == created["id"]
     assert result["results"][0]["space_id"] == drawer["id"]
     assert db.get(ItemEmbedding, uuid.UUID(created["id"])) is not None
     tree = client.get(f"{API}/spaces/tree").json()
-    assert tree[0]["children"][0]["children"][0]["children"][0]["item_count"] == 1
+    assert tree[0]["children"][0]["children"][0]["children"][0]["children"][0]["item_count"] == 1
 
 
 def test_item_creation_is_idempotent(client):
@@ -78,7 +78,7 @@ def test_space_rename_reindexes_descendants_and_keeps_history(client, db):
     assert client.patch(f"{API}/spaces/{room['id']}", json={"name": "新书房"}).status_code == 200
     assert "新书房" in db.get(ItemEmbedding, uuid.UUID(created["id"])).embedding_text
     old_history = client.get(f"{API}/items/{created['id']}/history").json()
-    assert old_history[0]["to_path"] == "书房 / 书桌"
+    assert old_history[0]["to_path"] == "测试家庭 / 书房 / 书桌"
 
 
 def test_space_cycle_and_nonempty_delete_rejected(client):
@@ -105,8 +105,8 @@ def test_move_has_history_and_idempotent_receipt(client):
     assert first.json() == again.json()
     history = client.get(f"{API}/items/{created['id']}/history").json()
     assert len(history) == 2
-    assert history[0]["from_path"] == "旧位置"
-    assert history[0]["to_path"] == "新位置"
+    assert history[0]["from_path"] == "测试家庭 / 旧位置"
+    assert history[0]["to_path"] == "测试家庭 / 新位置"
     assert history[0]["evidence"] == {"source": "manual"}
 
 

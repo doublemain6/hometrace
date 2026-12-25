@@ -106,7 +106,8 @@ async function confirm() {
     } catch (e) { notify(e) } finally { busy.value = false }
     return
   }
-  if (busy.value || !selected.value.length || !await confirmAction('确认登记 ' + selected.value.length + ' 件物品？本任务随后结束，未勾选候选不会入库。')) return
+    const unplaced = job.value.candidates.filter(c => selected.value.includes(c.id) && !c.fields.current_space_id).length
+    if (busy.value || !selected.value.length || !await confirmAction((unplaced ? '有 ' + unplaced + ' 件物品暂不指定位置，入库后暂时无法在地图中定位。是否继续？\n' : '') + '确认登记 ' + selected.value.length + ' 件物品？本任务随后结束，未勾选候选不会入库。')) return
   const payload = { expected_version: job.value.version, candidate_ids: [...selected.value] }
   busy.value = true
   try {

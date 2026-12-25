@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
-const props = defineProps({ modelValue: String, spaces: { type: Array, default: () => [] }, label: { type: String, default: '放置位置' } })
+const props = defineProps({ modelValue: String, spaces: { type: Array, default: () => [] }, label: { type: String, default: '放置位置' }, emptyLabel: { type: String, default: '暂不指定位置' } })
 const emit = defineEmits(['update:modelValue'])
-const options = computed(() => [{ id: '', location_path: '暂不指定位置' }, ...props.spaces])
+const options = computed(() => [{ id: '', location_path: props.emptyLabel }, ...props.spaces])
 const index = computed(() => Math.max(0, options.value.findIndex(s => s.id === props.modelValue)))
 </script>
 <template>

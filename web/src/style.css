@@ -206,6 +206,15 @@ textarea { resize: vertical; }
 .space-tree button small { font-size: 9px; color: #a5b09b; }
 .space-tree button.selected { background: #eaf1e3; color: #4e7540; font-weight: 600; }
 .space-tree button:hover { background: #f0f4e9; }
+.space-tree-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.space-tree .space-tree-select { flex: 1; min-width: 0; width: auto; }
+.space-tree .space-tree-select svg { flex-shrink: 0; }
+.space-tree .space-tree-add { flex-shrink: 0; width: 34px; min-height: 38px; padding: 8px; justify-content: center; color: #638151; }
+.space-type-note, .space-parent-note { padding: 12px; background: #f2f6ec; border-radius: 8px; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.space-type-note { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.space-options summary { color: #678158; cursor: pointer; font-size: 12px; padding: 10px 0; }
+.space-options[open] { display: grid; gap: 16px; }
+.space-options label { display: grid; gap: 8px; font-size: 12px; }
 .directory-hint { color: #a7b19c; font-size: 9px; line-height: 1.8; margin: 24px 9px 0; }
 .space-detail { padding: 28px; }
 .space-detail-top { display: flex; align-items: center; justify-content: space-between; }

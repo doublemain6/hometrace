@@ -65,7 +65,12 @@ async function showHistory(item) {
   finally { historyLoading.value = false }
 }
 function turnPage(direction) { offset.value += direction * limit; loadItems() }
-onMounted(async () => { await Promise.all([loadItems(), loadSpaces()]).catch(e => { error.value = e.message }) })
+onMounted(async () => {
+  try {
+    await Promise.all([loadItems(), loadSpaces()])
+    if (typeof route.query.edit === 'string') edit(await request('/items/' + encodeURIComponent(route.query.edit)))
+  } catch (e) { error.value = e.message }
+})
 </script>
 
 <template>
@@ -80,7 +85,7 @@ onMounted(async () => { await Promise.all([loadItems(), loadSpaces()]).catch(e =
     <div v-else-if="items.length" class="item-grid" :aria-busy="loading">
       <article v-for="item in items" :key="item.id" class="item-card">
         <div class="item-visual" :class="item.colors.includes('red') ? 'tint-rose' : item.colors.includes('blue') ? 'tint-blue' : 'tint-sage'"><ProtectedImage v-if="item.avatar_url" :src="item.avatar_url" :alt="item.name" /><Package v-else :size="58" :stroke-width="1.1" /><span class="quantity-badge">{{ item.quantity }} {{ item.unit }}</span></div>
-        <div class="item-card-content"><div class="item-meta"><span>{{ item.category || '未分类' }}</span><span v-if="item.shape">{{ item.shape }}</span></div><h2>{{ item.name }}</h2><p class="item-location"><MapPin :size="14" /><span>{{ item.location_path || '尚未指定位置' }}</span></p><div class="item-tags"><span v-for="color in item.colors" :key="color" class="chip"><i :style="{ backgroundColor: colors.find(c => c.value === color)?.hex || '#bbb' }"></i>{{ colorName(color) }}</span><span v-for="tag in item.tags.slice(0, 2)" :key="tag" class="tag-chip">{{ tag }}</span></div><p v-if="item.description" class="item-description">{{ item.description }}</p><div class="item-card-footer"><span><Clock3 :size="12" />{{ formatTime(item.last_confirmed_at).split(' ')[0] }}</span><div><button class="icon-button" :aria-label="`查看${item.name}的位置历史`" @click="showHistory(item)"><History :size="16" /></button><button class="icon-button" :aria-label="`编辑${item.name}`" @click="edit(item)"><Pencil :size="16" /></button><button class="icon-button danger-hover" :disabled="deletingId === item.id" :aria-label="`删除${item.name}`" @click="remove(item)"><Trash2 :size="16" /></button></div></div></div>
+        <div class="item-card-content"><div class="item-meta"><span>{{ item.category || '未分类' }}</span><span v-if="item.shape">{{ item.shape }}</span></div><h2>{{ item.name }}</h2><p class="item-location"><MapPin :size="14" /><span>{{ item.location_path || '尚未指定位置' }}</span></p><div class="item-tags"><span v-for="color in item.colors" :key="color" class="chip"><i :style="{ backgroundColor: colors.find(c => c.value === color)?.hex || '#bbb' }"></i>{{ colorName(color) }}</span><span v-for="tag in item.tags.slice(0, 2)" :key="tag" class="tag-chip">{{ tag }}</span></div><p v-if="item.description" class="item-description">{{ item.description }}</p><div class="item-card-footer"><span><Clock3 :size="12" />{{ formatTime(item.last_confirmed_at).split(' ')[0] }}</span><div><RouterLink v-if="item.current_space_id" class="icon-button" :to="{ path: '/map', query: { focus_space_id: item.current_space_id } }" :aria-label="`在地图中定位${item.name}`"><MapPin :size="16" /></RouterLink><button class="icon-button" :aria-label="`查看${item.name}的位置历史`" @click="showHistory(item)"><History :size="16" /></button><button class="icon-button" :aria-label="`编辑${item.name}`" @click="edit(item)"><Pencil :size="16" /></button><button class="icon-button danger-hover" :disabled="deletingId === item.id" :aria-label="`删除${item.name}`" @click="remove(item)"><Trash2 :size="16" /></button></div></div></div>
       </article>
     </div>
     <nav v-if="total > limit" class="pagination" aria-label="物品分页"><span>第 {{ offset + 1 }}～{{ Math.min(offset + limit, total) }} 条，共 {{ total }} 条</span><div><button class="button secondary small" :disabled="loading || offset === 0" @click="turnPage(-1)"><ArrowLeft :size="15" />上一页</button><button class="button secondary small" :disabled="loading || offset + limit >= total" @click="turnPage(1)">下一页<ArrowRight :size="15" /></button></div></nav>

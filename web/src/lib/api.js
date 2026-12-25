@@ -66,7 +66,7 @@ export function formatTime(value) {
   return value ? new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '尚无记录'
 }
 
-export const spaceLabels = { home: '住宅', room: '房间', furniture: '家具', container: '收纳箱', drawer: '抽屉', shelf: '隔层' }
+export { spaceLabels } from './spaces.js'
 export const colors = [
   { value: 'red', label: '红色', hex: '#d87870' }, { value: 'blue', label: '蓝色', hex: '#7d9fbf' },
   { value: 'green', label: '绿色', hex: '#7d9d79' }, { value: 'yellow', label: '黄色', hex: '#d8b861' },

@@ -43,7 +43,7 @@ export function itemPayload(form) {
 }
 
 export const flattenSpaces = nodes => nodes.flatMap(node => [node, ...flattenSpaces(node.children || [])])
-export const spaceLabels = { home: '住宅', room: '房间', furniture: '家具', container: '收纳箱', drawer: '抽屉', shelf: '隔层' }
+export { spaceLabels } from './spaces.js'
 export const colors = [
   ['red', '红色', '#cb7c74'], ['blue', '蓝色', '#7a9dbb'], ['green', '绿色', '#819f7c'], ['yellow', '黄色', '#d5b65f'],
   ['white', '白色', '#efeee6'], ['black', '黑色', '#434b46'], ['grey', '灰色', '#9ca49d'], ['pink', '粉色', '#d5a2b0'],

@@ -39,6 +39,7 @@ function clearSpace() { spaceId.value = ''; spaceName.value = ''; load() }
       <button class="primary" @click="go('/pages/item-edit/index' + (spaceId ? '?spaceId=' + spaceId : ''))">＋ 手动登记</button>
       <button class="secondary" @click="go('/pages/registration/index')">拍照登记</button>
     </view>
+    <button class="secondary" @click="go('/pages/search/index')">智能找物 / 猜测位置 ›</button>
     <view class="card search-card">
       <view class="search-row"><input v-model="name" placeholder="按名称找物品" maxlength="200" confirm-type="search" @confirm="load()" /><button class="compact primary" :disabled="loading" @click="load()">查找</button></view>
       <view v-if="!spaceId" class="chips color-filters"><button v-for="[value, label, hex] in colors" :key="value" :class="['chip', { chosen: selectedColors.includes(value) }]" @click="toggleColor(value)"><text class="color-dot" :style="{ background: hex }" />{{ label }}</button></view>

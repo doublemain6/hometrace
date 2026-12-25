@@ -74,7 +74,7 @@ class AiUsageLog(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="success")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    estimated_cost: Mapped[float] = mapped_column(Numeric(10, 4), default=0.0)
+    estimated_cost: Mapped[float] = mapped_column(Numeric(16, 8), default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

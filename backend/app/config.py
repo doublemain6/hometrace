@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     vision_api_key: SecretStr | None = None
     vision_input_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     vision_output_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    llm_provider: Literal["disabled", "deepseek", "openai-compatible"] = "disabled"
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-flash"
+    llm_api_key: SecretStr | None = None
+    llm_input_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    llm_output_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    llm_cache_input_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    ai_daily_call_limit: int = Field(default=100, ge=1, le=10000)
+    ai_max_output_tokens: int = Field(default=1800, ge=128, le=5000)
+    embedding_model_path: str = "local-data/models/bge-m3"
 
 
 settings = Settings()

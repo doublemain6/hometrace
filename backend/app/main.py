@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from sqlalchemy import text
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -9,6 +10,7 @@ from starlette.exceptions import HTTPException
 from . import models  # noqa: F401  确保所有模型注册到 Base.metadata
 from .db import Base, engine
 from .routers import ai_usage, auth, items, moves, registration, search, spaces, suggestions
+from .routers import ai_settings
 from .seed import ensure_seed
 from .config import settings
 from .services.auth_service import signing_key
@@ -16,7 +18,10 @@ from .services.auth_service import signing_key
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    # Development uses create_all; serialize first startup across API processes.
+    with engine.begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(718246902)"))
+        Base.metadata.create_all(bind=connection)
     signing_key()
     if settings.seed_demo:
         ensure_seed()
@@ -50,6 +55,7 @@ app.include_router(spaces.router, prefix="/api/v1")
 app.include_router(items.router, prefix="/api/v1")
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(registration.router, prefix="/api/v1")
+app.include_router(ai_settings.router, prefix="/api/v1")
 
 
 @app.get("/health")

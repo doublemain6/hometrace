@@ -7,6 +7,9 @@ import ItemsView from './views/ItemsView.vue'
 import SpacesView from './views/SpacesView.vue'
 import RegistrationView from './views/RegistrationView.vue'
 import MapView from './views/MapView.vue'
+import MovesView from './views/MovesView.vue'
+import SearchView from './views/SearchView.vue'
+import AiUsageView from './views/AiUsageView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -17,6 +20,9 @@ const router = createRouter({
       { path: 'items', component: ItemsView },
       { path: 'spaces', component: SpacesView },
       { path: 'map', component: MapView },
+      { path: 'moves/:moveId?', component: MovesView },
+      { path: 'search', component: SearchView },
+      { path: 'ai-usage', component: AiUsageView },
       { path: 'registration/:jobId?', component: RegistrationView },
     ] },
     { path: '/:pathMatch(.*)*', redirect: '/items' },

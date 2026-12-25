@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $backendRoot = Split-Path -Parent $PSScriptRoot
 $envFile = Join-Path $backendRoot '.env'
 if (!(Test-Path -LiteralPath $envFile)) { throw '请先按 README 建立后端 .env。' }

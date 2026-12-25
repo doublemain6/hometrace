@@ -109,9 +109,11 @@ async function confirm() {
     } catch (e) { error.value = e.message } finally { busy.value = false }
     return
   }
-  busy.value = true; error.value = ''
-  try {
-    await request(`/registration-jobs/${job.value.id}/confirm`, { method: 'POST', body: {
+    const unplaced=job.value.candidates.filter(c=>selected.value.includes(c.id)&&!c.fields.current_space_id).length
+    if(unplaced&&!window.confirm('有 '+unplaced+' 件物品暂不指定位置，入库后暂时无法在地图中定位。是否继续？'))return
+    busy.value = true; error.value = ''
+    try {
+      await request(`/registration-jobs/${job.value.id}/confirm`, { method: 'POST', body: {
       idempotency_key: confirmKey, expected_version: job.value.version, candidate_ids: selected.value,
     } })
     await loadJob(job.value.id)

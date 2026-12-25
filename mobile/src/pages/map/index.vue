@@ -1,163 +1,184 @@
 <script setup>
-import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onUnmounted, reactive, ref } from 'vue'
 import { onBackPress, onLoad, onShow } from '@dcloudio/uni-app'
 import PageHead from '../../components/PageHead.vue'
 import MobileNav from '../../components/MobileNav.vue'
 import SpacePicker from '../../components/SpacePicker.vue'
+import SpaceEditor from '../../components/SpaceEditor.vue'
 import PhotoImage from '../../components/PhotoImage.vue'
 import { flattenSpaces } from '../../lib/policies.js'
-import { ancestors, arrange, furnitureIcons, tileStyle } from '../../lib/furniture-map.js'
-import { confirmAction, go, notify, query, request, requireSession } from '../../lib/client.js'
-
-const instance = getCurrentInstance()
-const nodes = ref([]), currentId = ref(''), selectedId = ref(''), placements = ref([]), saved = ref([]), version = ref(0)
-const loading = ref(true), error = ref(''), editing = ref(false), saving = ref(false), ready = ref(false)
-const items = ref([]), total = ref(0), itemLoading = ref(false), itemError = ref('')
-const spaces = computed(() => flattenSpaces(nodes.value))
-const current = computed(() => spaces.value.find(s => s.id === currentId.value))
-const children = computed(() => current.value?.children || [])
-const selected = computed(() => children.value.find(s => s.id === selectedId.value))
-const detail = computed(() => selected.value || current.value)
-const crumbs = computed(() => ancestors(spaces.value, currentId.value))
-const boardHeight = computed(() => Math.max(340, Math.ceil(children.value.length / 3) * 130))
-const selectedPlacement = computed(() => placements.value.find(p => p.space_id === selectedId.value))
-let initialId = '', focusId = '', mapSequence = 0, itemSequence = 0
-onLoad(options => { initialId = options.spaceId || ''; focusId = options.focusSpaceId || '' })
-onShow(() => { if (requireSession()) load().catch(notify) })
-onBackPress(() => {
-  if (saving.value) return true
-  if (editing.value) { cancelEdit(); return true }
-  if (selectedId.value) { selectedId.value = ''; return true }
-  if (current.value?.parent_id) { open(current.value.parent_id); return true }
+import { ancestors, arrange, furnitureIcons, iconFor, tileStyle } from '../../lib/furniture-map.js'
+import { createMapGesture, excludedSpaces } from '../../lib/map-gesture.js'
+import { confirmAction, go, keyFor, notify, query, request, requireSession } from '../../lib/client.js'
+const instance=getCurrentInstance()
+const nodes=ref([]),currentId=ref(''),selected=ref(null),placements=ref([]),itemPlacements=ref([]),version=ref(0)
+const loading=ref(false),error=ref(''),saving=ref(false),editor=ref(null),editorOpen=ref(false)
+const items=ref([]),total=ref(0),scrollTop=ref(0),scrollPosition=ref(0),viewportHeight=ref(500)
+const spaces=computed(()=>flattenSpaces(nodes.value)),current=computed(()=>spaces.value.find(s=>s.id===currentId.value))
+const children=computed(()=>current.value?.children||[]),crumbs=computed(()=>ancestors(spaces.value,currentId.value))
+const childHeight=computed(()=>Math.max(150,Math.ceil(children.value.length/3)*135))
+const itemHeight=computed(()=>Math.max(150,Math.ceil(items.value.length/3)*140))
+const drag=reactive({active:false,subject:null,x:0,y:0,hover:''})
+let initialId='',focusId='',sequence=0,canvasRects={},lastTouchY=null
+const asset=icon=>'/static/furniture/'+icon+'.png'
+function defaultItems(records,saved){
+  const old=new Map(saved.map(p=>[p.item_id,p])),rows=Math.max(1,Math.ceil(records.length/3))
+  return records.map((item,index)=>old.get(item.id)||{item_id:item.id,x:index%3*50,y:rows===1?50:Math.floor(index/3)*100/(rows-1)})
+}
+onLoad(options=>{initialId=options.spaceId||'';focusId=options.focusSpaceId||''})
+onShow(()=>{if(requireSession())load().catch(notify)})
+onBackPress(()=>{
+  if(drag.active){gesture.end(true);return true}
+  if(editorOpen.value){editorOpen.value=false;return true}
+  if(selected.value){selected.value=null;return true}
+  if(current.value?.parent_id){open(current.value.parent_id);return true}
   return false
 })
-watch(() => detail.value?.id, () => loadItems())
-
-async function load() {
-  if (editing.value) return
-  loading.value = true; error.value = ''
-  try {
-    nodes.value = await request('/spaces/tree')
-    ready.value = true
-    const focus = spaces.value.find(s => s.id === focusId)
-    const id = focus ? (focus.parent_id || focus.id) : (currentId.value || initialId || nodes.value[0]?.id || '')
-    focusId = ''
-    await open(spaces.value.some(s => s.id === id) ? id : nodes.value[0]?.id || '', focus?.parent_id ? focus.id : '')
-  } catch (e) { loading.value = false; error.value = e.message; notify(e) }
+async function load(){
+  if(drag.active)return
+  nodes.value=await request('/spaces/tree')
+  const focus=spaces.value.find(s=>s.id===focusId),target=focus?.id||currentId.value||initialId||nodes.value[0]?.id
+  focusId=''
+  await open(spaces.value.some(s=>s.id===target)?target:nodes.value[0]?.id)
 }
-async function open(id, selected = '') {
-  if (saving.value) return
-  if (editing.value && !await confirmAction('放弃未保存的地图布局？')) return
-  editing.value = false
-  const sequence = ++mapSequence
-  currentId.value = id; selectedId.value = ''; placements.value = []; error.value = ''; loading.value = true
-  if (!id) { loading.value = false; return }
-  try {
-    const data = await request('/spaces/' + id + '/map')
-    if (sequence !== mapSequence) return
-    saved.value = data.placements; version.value = data.version
-    placements.value = arrange(children.value, saved.value)
-    selectedId.value = selected
-  } catch (e) { if (sequence === mapSequence) { error.value = e.message; notify(e) } }
-  finally { if (sequence === mapSequence) loading.value = false }
+async function open(id,carry=false){
+  if(!id||saving.value)return
+  const requestId=++sequence
+  loading.value=true;error.value='';currentId.value=id;selected.value=null
+  try{
+    const [map,data]=await Promise.all([request('/spaces/'+id+'/map'),request('/items?'+query({space_id:id,limit:100}))])
+    if(requestId!==sequence)return
+    placements.value=arrange(children.value,map.placements);version.value=map.version
+    items.value=data.results;total.value=data.total;itemPlacements.value=defaultItems(items.value,map.item_placements||[])
+    scrollTop.value=scrollPosition.value+1;await nextTick();scrollTop.value=0;scrollPosition.value=0
+    if(!carry)drag.subject=null
+  }catch(e){if(requestId===sequence){error.value=e.message;if(carry)throw e}}
+  finally{if(requestId===sequence)loading.value=false}
 }
-async function loadItems(more = false) {
-  const id = detail.value?.id, sequence = ++itemSequence
-  itemError.value = ''
-  if (!more) { items.value = []; total.value = 0 }
-  if (!id) return
-  itemLoading.value = true
-  try {
-    const data = await request('/items?' + query({ space_id: id, limit: 20, offset: more ? items.value.length : 0 }))
-    if (sequence !== itemSequence) return
-    items.value = more ? [...items.value, ...data.results] : data.results; total.value = data.total
-  } catch (e) { if (sequence === itemSequence) itemError.value = e.message }
-  finally { if (sequence === itemSequence) itemLoading.value = false }
+async function more(){
+  if(loading.value||drag.active)return
+  loading.value=true
+  try{
+    const data=await request('/items?'+query({space_id:currentId.value,limit:100,offset:items.value.length}))
+    items.value.push(...data.results);total.value=data.total;itemPlacements.value=defaultItems(items.value,itemPlacements.value)
+  }catch(e){notify(e)}finally{loading.value=false}
 }
-function beginEdit() { editing.value = true; if (!selectedPlacement.value) selectedId.value = children.value[0]?.id || '' }
-function cancelEdit() { editing.value = false; placements.value = arrange(children.value, saved.value) }
-function move(dx, dy) {
-  if (!selectedPlacement.value || saving.value) return
-  selectedPlacement.value.x = Math.min(100, Math.max(0, selectedPlacement.value.x + dx))
-  selectedPlacement.value.y = Math.min(100, Math.max(0, selectedPlacement.value.y + dy))
+async function saveLayout(){
+  saving.value=true
+  try{
+    const result=await request('/spaces/'+currentId.value+'/map',{method:'PUT',body:{expected_version:version.value,placements:placements.value,item_placements:itemPlacements.value}})
+    version.value=result.version;uni.showToast({title:'地图已保存',icon:'success'})
+  }catch(e){notify(e);saving.value=false;await open(currentId.value)}finally{saving.value=false}
 }
-async function save() {
-  if (saving.value) return
-  saving.value = true
-  try {
-    const data = await request('/spaces/' + currentId.value + '/map', { method: 'PUT', body: { expected_version: version.value, placements: placements.value } })
-    version.value = data.version; saved.value = data.placements; editing.value = false
-    uni.showToast({ title: '地图已保存', icon: 'success' })
-  } catch (e) { notify(e) } finally { saving.value = false }
+function openEditor(space=null){selected.value=null;editor.value=space;editorOpen.value=true}
+async function savedSpace(){editorOpen.value=false;await load()}
+async function removeSpace(space){
+  if(!space?.parent_id)return notify(new Error('家的根位置不能删除'))
+  if(!await confirmAction('删除「'+space.name+'」？有下级位置或物品时不能删除。'))return
+  try{await request('/spaces/'+space.id,{method:'DELETE'});if(space.id===currentId.value)currentId.value=space.parent_id;selected.value=null;await load()}catch(e){notify(e)}
 }
-async function placeAt(event) {
-  if (!editing.value || !selectedPlacement.value || saving.value) return
-  const target = selectedPlacement.value
-  await nextTick()
-  uni.createSelectorQuery().in(instance.proxy).select('.furniture-board').boundingClientRect(rect => {
-    const touch = event.changedTouches?.[0] || event.touches?.[0]
-    const x = touch?.clientX ?? event.detail?.x, y = touch?.clientY ?? event.detail?.y
-    if (!editing.value || selectedPlacement.value !== target || !rect || !Number.isFinite(x) || !Number.isFinite(y)) return
-    target.x = Math.min(100, Math.max(0, ((x - rect.left) / rect.width * 100 - 12.5) / .75))
-    target.y = Math.min(100, Math.max(0, ((y - rect.top) / rect.height * 100 - 12.5) / .75))
-  }).exec()
-}
-async function pick(id) {
-  if (saving.value) return
-  selectedId.value = id
-  if (editing.value) return
-  await nextTick()
-  const q = uni.createSelectorQuery().in(instance.proxy)
-  q.selectViewport().scrollOffset()
-  q.select('.map-detail').boundingClientRect()
-  q.exec(result => {
-    if (!editing.value && selectedId.value === id && result[0] && result[1]) {
-      uni.pageScrollTo({ scrollTop: Math.max(0, result[0].scrollTop + result[1].top - 18), duration: 200 })
-    }
+function changeIcon(space){uni.showActionSheet({itemList:Object.values(furnitureIcons),success:async({tapIndex})=>{
+  const p=placements.value.find(p=>p.space_id===space.id)
+  if(p){p.icon=Object.keys(furnitureIcons)[tapIndex];await saveLayout()}
+}})}
+function point(event){const p=event.touches?.[0]||event.changedTouches?.[0]||event;return{x:p.clientX??p.pageX,y:p.clientY??p.pageY}}
+function scrollBy(delta){const maximum=Math.max(0,childHeight.value+itemHeight.value+190-viewportHeight.value);scrollTop.value=Math.max(0,Math.min(maximum,scrollTop.value+delta))}
+function start(event){lastTouchY=point(event).y;if(!editorOpen.value)gesture.start(point(event)).catch(notify)}
+function move(event){const p=point(event);if(!drag.active&&lastTouchY!==null)scrollBy(lastTouchY-p.y);lastTouchY=p.y;gesture.move(p);event.preventDefault?.()}
+function end(){lastTouchY=null;gesture.end().catch(notify)}
+function measure(){return new Promise(resolve=>{
+  const q=uni.createSelectorQuery().in(instance.proxy)
+  q.selectAll('.scene-target').boundingClientRect();q.select('.map-scroll').boundingClientRect();q.select('.child-canvas').boundingClientRect();q.select('.item-canvas').boundingClientRect()
+  q.exec(results=>{
+    const targets=(results[0]||[]).map(rect=>{
+      if(rect.id==='parent-gate')return{kind:'parent',id:current.value?.parent_id,rect}
+      const kind=rect.id.startsWith('space-')?'space':'item',id=rect.id.slice(kind==='space'?6:5)
+      return{kind,id,rect}
+    })
+    canvasRects={space:results[2],item:results[3]};viewportHeight.value=results[1]?.height||500
+    resolve({targets,viewport:results[1]})
   })
-}
-const asset = icon => '/static/furniture/' + icon + '.png'
+})}
+const gesture=createMapGesture({state:drag,measure,busy:()=>loading.value||saving.value||editorOpen.value,
+  begin(target){
+    const record=target.kind==='space'?children.value.find(s=>s.id===target.id):items.value.find(i=>i.id===target.id)
+    if(!record)return null
+    selected.value=null
+    return{...target,record:{...record},sourceId:currentId.value,excluded:target.kind==='space'?excludedSpaces(spaces.value,target.id):new Set()}
+  },
+  canEnter:(target,subject)=>!!target.id&&!subject.excluded.has(target.id),
+  navigate:id=>open(id,true),
+  scroll:scrollBy,
+  tap(target,twice){
+    if(target.kind==='parent'){open(target.id);return}
+    const record=target.kind==='space'?children.value.find(s=>s.id===target.id):items.value.find(i=>i.id===target.id)
+    if(!record)return
+    if(twice){selected.value=null;target.kind==='space'?open(target.id):go('/pages/item-edit/index?id='+target.id)}
+    else selected.value={kind:target.kind,record}
+  },
+  async drop(subject,target,position){
+    if(!subject)return
+    const entrance=target&&target.kind!=='item'&&!subject.excluded.has(target.id)&&target.id!==subject.id
+    const destination=entrance?target.id:currentId.value
+    if(!destination||subject.excluded.has(destination))return notify(new Error('不能放入自身或其下级位置'))
+    if(destination===subject.sourceId){
+      const rect=canvasRects[subject.kind],list=subject.kind==='space'?placements.value:itemPlacements.value
+      const p=list.find(p=>(p.space_id||p.item_id)===subject.id)
+      if(rect&&p){p.x=Math.max(0,Math.min(100,((position.x-rect.left)/rect.width*100-12.5)/.75));p.y=Math.max(0,Math.min(100,((position.y-rect.top)/rect.height*100-12.5)/.75));await saveLayout()}
+      return
+    }
+    const targetSpace=spaces.value.find(s=>s.id===destination)
+    if(!await confirmAction('将「'+subject.record.name+'」移动到「'+targetSpace?.location_path+'」？'+(subject.kind==='space'?'其下级空间和物品会一同保留。':''))){await load();return}
+    saving.value=true
+    try{
+      if(subject.kind==='space')await request('/spaces/'+subject.id,{method:'PATCH',body:{parent_id:destination,expected_parent_id:subject.record.parent_id}})
+      else{const body={new_space_id:destination,expected_version:subject.record.version,evidence:{source:'map_drag'}};await request('/items/'+subject.id+'/move',{method:'POST',body:{...body,idempotency_key:keyFor('map-move:'+subject.id,body)}})}
+      uni.showToast({title:'位置已更新',icon:'success'})
+    }catch(e){notify(e)}finally{saving.value=false;await load()}
+  },cancel:()=>load().catch(notify),error:notify,
+})
+onUnmounted(()=>gesture.dispose())
 </script>
 <template>
-  <view class="page with-nav furniture-page">
-    <PageHead title="把家，装进地图" subtitle="点一点家具，找到里面的物品和收纳位置。" />
-    <SpacePicker :model-value="currentId" :spaces="spaces" label="当前地图位置" empty-label="请选择一个位置" @update:model-value="open($event)" />
-    <view class="map-crumbs"><button v-for="crumb in crumbs" :key="crumb.id" class="text-button" :disabled="saving" @click="open(crumb.id)">{{ crumb.name }} ›</button></view>
-    <view v-if="!ready || loading" class="empty">正在展开家具地图…</view>
-    <view v-else-if="error" class="notice">{{ error }}<button class="text-button" @click="open(currentId)">重新加载地图</button></view>
-    <view v-else-if="!current" class="empty card"><text>先添加地点、房间和家具，就能在这里看到地图。</text><button class="secondary" @click="go('/pages/spaces/index')">管理收纳位置</button></view>
-    <template v-else>
-      <view class="head-row map-toolbar"><view class="item-copy"><text class="section-title">{{ current.name }}</text><text class="muted small">{{ editing ? '选中家具，用方向按钮或点空白处调整位置' : '收纳示意图 · ' + children.length + ' 处下级位置' }}</text></view><button v-if="!editing && children.length" class="text-button" @click="beginEdit">调整布局</button></view>
-      <view class="furniture-board" :style="{ height: boardHeight + 'px' }" @click="placeAt">
-        <text class="map-floor-label">{{ current.name }}</text>
-        <view v-if="!children.length" class="map-empty">这里还没有下级位置</view>
-        <button v-for="placement in placements" :key="placement.space_id" :class="['furniture-tile', { chosen: selectedId === placement.space_id }]" :style="tileStyle(placement)" :aria-label="'查看位置 ' + children.find(s => s.id === placement.space_id)?.name" @click.stop="pick(placement.space_id)">
-          <view v-if="placement.icon === 'room'" class="map-room-symbol">⌂</view><image v-else :src="asset(placement.icon)" class="furniture-sprite" mode="aspectFit" />
-          <text class="furniture-name">{{ children.find(s => s.id === placement.space_id)?.name }}</text>
-        </button>
+  <view class="page with-nav furniture-page unified-map">
+    <PageHead title="家的收纳地图" subtitle="双击进入，长按拖动；空间和物品都在这里管理。" />
+    <SpacePicker :model-value="currentId" :spaces="spaces" required label="当前地图位置" @update:model-value="!drag.active&&open($event)" />
+    <view class="map-crumbs"><button v-for="crumb in crumbs" :key="crumb.id" class="text-button" :disabled="drag.active||saving" @click="open(crumb.id)">{{ crumb.name }} ›</button></view>
+    <view class="map-toolbar action-grid"><button class="primary" :disabled="!current||drag.active||saving" @click="openEditor()">＋ 新增下级空间</button><button class="secondary" :disabled="!current||drag.active||saving" @click="openEditor(current)">编辑当前空间</button></view>
+    <view v-if="error" class="notice">{{ error }}<button class="text-button" @click="load">重试</button></view>
+    <text v-if="loading" class="muted small block">正在读取地图…</text>
+    <view class="map-drag-status" :class="{carrying:drag.active}">{{ drag.active?'正在移动「'+drag.subject?.record.name+'」 · 悬停入口可进入，松手后确认':'单击选择 · 双击打开 · 长按拖动 · 悬停进入位置' }}</view>
+    <scroll-view class="map-scroll" scroll-y :scroll-top="scrollTop" :scroll-with-animation="false" @scroll="scrollPosition=$event.detail.scrollTop">
+      <view class="scene-content">
+        <view class="scene-hit-layer" :class="{dragging:drag.active}" @touchstart="start" @touchmove.stop.prevent="move" @touchend="end" @touchcancel="gesture.end(true)" />
+        <view v-if="current?.parent_id" id="parent-gate" class="scene-target parent-gate" :class="{hovering:drag.hover==='parent:'+current.parent_id}"><text>↰ 上级位置</text><text class="muted small">{{ spaces.find(s=>s.id===current.parent_id)?.name }} · 悬停进入</text></view>
+        <view v-else class="parent-gate root-gate"><text>⌂ {{ current?.name||'我的家' }}</text><text class="muted small">家的根位置</text></view>
+        <text class="canvas-heading">下级空间（{{ children.length }}）</text>
+        <view class="furniture-board child-canvas" :style="{height:childHeight+'px'}">
+          <text v-if="!children.length" class="map-empty">还没有下级空间，点上方新增</text>
+          <view v-for="p in placements" :id="'space-'+p.space_id" :key="p.space_id" class="scene-target furniture-tile" :class="{chosen:selected?.record.id===p.space_id,hovering:drag.hover==='space:'+p.space_id,carried:drag.active&&drag.subject?.id===p.space_id}" :style="tileStyle(p)">
+            <image :src="asset(p.icon)" mode="aspectFit" class="furniture-sprite"/><text class="furniture-name">{{ children.find(s=>s.id===p.space_id)?.name }}</text>
+          </view>
+        </view>
+        <text class="canvas-heading">直接存放的物品（{{ total }}）</text>
+        <view class="furniture-board item-canvas" :style="{height:itemHeight+'px'}">
+          <text v-if="!items.length" class="map-empty">这里没有直接存放的物品</text>
+          <view v-for="p in itemPlacements" :id="'item-'+p.item_id" :key="p.item_id" class="scene-target furniture-tile photo-tile-map" :class="{chosen:selected?.record.id===p.item_id,carried:drag.active&&drag.subject?.id===p.item_id}" :style="tileStyle(p)">
+            <view class="map-photo-square"><PhotoImage :src="items.find(i=>i.id===p.item_id)?.avatar_url"/></view><text class="furniture-name">{{ items.find(i=>i.id===p.item_id)?.name }}</text>
+          </view>
+        </view>
       </view>
-      <view v-if="editing" class="card map-controls">
-        <text class="section-title">调整：{{ selected?.name || '先选择一个家具' }}</text>
-        <view class="map-direction"><button class="secondary" :disabled="saving || !selectedPlacement" @click="move(0, -10)">↑ 上移</button><button class="secondary" :disabled="saving || !selectedPlacement" @click="move(0, 10)">↓ 下移</button><button class="secondary" :disabled="saving || !selectedPlacement" @click="move(-10, 0)">← 左移</button><button class="secondary" :disabled="saving || !selectedPlacement" @click="move(10, 0)">→ 右移</button></view>
-        <view class="field"><text class="field-label">家具图案</text><picker v-if="selectedPlacement" :range="Object.values(furnitureIcons)" :value="Object.keys(furnitureIcons).indexOf(selectedPlacement.icon)" :disabled="saving" @change="selectedPlacement.icon = Object.keys(furnitureIcons)[Number($event.detail.value)]"><view class="picker-value">{{ furnitureIcons[selectedPlacement.icon] }} ⌄</view></picker></view>
-        <view class="action-grid"><button class="secondary" :disabled="saving" @click="cancelEdit">取消调整</button><button class="primary" :disabled="saving" :loading="saving" @click="save">保存地图</button></view>
-      </view>
-      <view v-if="detail" class="card map-detail">
-        <view class="head-row"><text class="section-title">{{ detail.name }}</text><button v-if="selected" class="text-button" @click="selectedId = ''">取消选中</button></view>
-        <text class="muted small block">{{ detail.location_path }}</text>
-        <button v-if="selected" class="primary" :disabled="editing" @click="open(selected.id)">进入这个位置</button>
-        <text class="field-label map-section-label">下级位置（{{ detail.children?.length || 0 }}）</text>
-        <view class="map-child-list"><button v-for="child in detail.children" :key="child.id" class="map-child" :disabled="editing" @click="open(detail.id, child.id)"><text>{{ child.name }}</text><text class="muted small">{{ child.item_count }} 件档案 ›</text></button></view>
-        <text v-if="!detail.children?.length" class="muted small">没有下级位置。</text>
-        <view class="head-row map-section-label"><text class="field-label">直接存放的物品（{{ total }}）</text><button class="text-button" @click="go('/pages/item-edit/index?spaceId=' + detail.id)">＋ 登记物品</button></view>
-        <text v-if="itemLoading && !items.length" class="muted small">正在加载物品…</text>
-        <view v-else-if="itemError" class="notice">{{ itemError }}<button class="text-button" @click="loadItems()">重试物品列表</button></view>
-        <text v-else-if="!items.length" class="muted small">这里没有直接放置的物品，试试进入下级位置。</text>
-        <view v-for="item in items" :key="item.id" class="map-item" @click="go('/pages/item-edit/index?id=' + item.id)"><view class="avatar"><PhotoImage :src="item.avatar_url" /></view><view class="item-copy"><text class="item-name">{{ item.name }}</text><text class="muted small">{{ item.quantity }} {{ item.unit }}</text></view><text>›</text></view>
-        <button v-if="items.length < total" class="text-button" :disabled="itemLoading" @click="loadItems(true)">加载更多物品</button>
-      </view>
-      <text class="muted small block">插画用于辨认位置；示意布局可自由调整。</text>
-    </template>
-    <MobileNav active="map" />
+      <button v-if="items.length<total" class="secondary" :disabled="loading||drag.active" @click="more">加载更多物品（{{ items.length }}/{{ total }}）</button>
+    </scroll-view>
+    <view v-if="selected&&!drag.active" class="card map-selection">
+      <view class="head-row"><text class="section-title">{{ selected.record.name }}</text><button class="text-button" @click="selected=null">取消选中</button></view>
+      <text class="muted small block">{{ selected.record.location_path }}</text>
+      <view v-if="selected.kind==='space'" class="action-grid"><button class="primary" @click="open(selected.record.id)">进入这个位置</button><button class="secondary" @click="openEditor(selected.record)">编辑空间</button><button class="secondary" @click="changeIcon(selected.record)">更换图案</button><button class="secondary danger-text" @click="removeSpace(selected.record)">删除空间</button></view>
+      <button v-else class="primary" @click="go('/pages/item-edit/index?id='+selected.record.id)">查看 / 编辑物品</button>
+    </view>
+    <view class="action-grid"><button class="secondary" :disabled="drag.active" @click="go('/pages/item-edit/index?spaceId='+currentId)">＋ 登记到这里</button><button class="secondary danger-text" :disabled="!current?.parent_id||drag.active" @click="removeSpace(current)">删除当前空间</button></view>
+    <view v-if="drag.active" class="map-drag-ghost" :style="{left:drag.x+'px',top:drag.y+'px'}"><image v-if="drag.subject?.kind==='space'" :src="asset(iconFor(drag.subject.record))" mode="aspectFit"/><view v-else class="map-photo-square"><PhotoImage :src="drag.subject?.record.avatar_url"/></view><text>{{ drag.subject?.record.name }}</text></view>
+    <SpaceEditor v-if="editorOpen" :space="editor" :parent-id="currentId" :spaces="spaces" @close="editorOpen=false" @saved="savedSpace"/>
+    <MobileNav active="map"/>
   </view>
 </template>

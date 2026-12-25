@@ -20,7 +20,7 @@ def test_source_scope_new_home_and_photo_candidates_do_not_duplicate_inventory(c
     item(client, other["id"], name="其他住处物品")
     move = create_move(client, old["id"])
     details = client.get(f"{API}/moves/{move['id']}").json()
-    assert details["summary"]["total"] == 2 and details["target_space_path"] == "新家"
+    assert details["summary"]["total"] == 2 and details["target_space_path"] == "测试家庭 / 新家"
     photo = upload(client)
     raw = client.post(f"{API}/moves/{move['id']}/observations", json={"photo_ids": [photo["id"]]}).json()
     assert raw["status"] == "manual_required" and not raw["matches"]

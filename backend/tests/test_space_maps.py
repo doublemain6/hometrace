@@ -20,7 +20,7 @@ def put(client, parent, child, version=0, **overrides):
 def test_map_round_trip_and_stale_device_conflict(client):
     room = space(client, "书房")
     cabinet = space(client, "书柜", room, "furniture")
-    assert client.get(f"{API}/{room}/map").json() == {"space_id": room, "version": 0, "placements": []}
+    assert client.get(f"{API}/{room}/map").json() == {"space_id": room, "version": 0, "placements": [], "item_placements": []}
     saved = put(client, room, cabinet).json()
     assert saved["version"] == 1 and saved["placements"][0]["x"] == 25
     assert client.get(f"{API}/{room}/map").json() == saved

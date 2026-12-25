@@ -23,6 +23,7 @@ async function load() {
 }
 async function save() {
   if (busy.value || !ready.value || conflict.value) return
+  if (!form.current_space_id && !await confirmAction('暂不指定位置？此物品会保存到档案，但暂时无法在地图中定位。之后可以编辑位置。')) return
   busy.value = true
   try {
     const body = itemPayload(form)

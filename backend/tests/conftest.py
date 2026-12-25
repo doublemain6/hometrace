@@ -27,6 +27,9 @@ def private_photo_directory(tmp_path, monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "photo_directory", str(tmp_path / "photos"))
     monkeypatch.setattr(settings, "vision_provider", "manual")
+    monkeypatch.setattr(settings, "llm_provider", "disabled")
+    monkeypatch.setattr(settings, "vision_input_price", None)
+    monkeypatch.setattr(settings, "vision_output_price", None)
 
 
 @pytest.fixture(scope="session")

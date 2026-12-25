@@ -3,7 +3,7 @@
     { "path": "pages/items/index", "style": { "navigationBarTitleText": "寻家 · 物品" } },
     { "path": "pages/auth/index", "style": { "navigationBarTitleText": "欢迎回家" } },
     { "path": "pages/spaces/index", "style": { "navigationBarTitleText": "收纳空间" } },
-    { "path": "pages/map/index", "style": { "navigationBarTitleText": "家具地图" } },
+    { "path": "pages/map/index", "style": { "navigationBarTitleText": "家庭地图" } },
     { "path": "pages/moves/index", "style": { "navigationBarTitleText": "搬家核验" } },
     { "path": "pages/search/index", "style": { "navigationBarTitleText": "智能找物" } },
     { "path": "pages/ai-usage/index", "style": { "navigationBarTitleText": "AI 用量" } },

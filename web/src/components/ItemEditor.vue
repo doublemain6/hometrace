@@ -19,6 +19,7 @@ const selectedPath = computed(() => props.spaces.find(s => s.id === form.current
 onMounted(async () => { await nextTick(); dialog.value.showModal() })
 function close() { if (!busy.value) { dialog.value.close(); emit('close') } }
 async function save() {
+  if (!form.current_space_id && !window.confirm('暂不指定位置？物品会保存到档案，但暂时无法在地图中定位。是否继续？')) return
   busy.value = true
   error.value = ''
   const values = { ...form, category: form.category || null, shape: form.shape || null,

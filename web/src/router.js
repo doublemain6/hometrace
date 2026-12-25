@@ -4,7 +4,6 @@ import { clearSession, session } from './lib/session.js'
 import AuthView from './views/AuthView.vue'
 import ShellLayout from './components/ShellLayout.vue'
 import ItemsView from './views/ItemsView.vue'
-import SpacesView from './views/SpacesView.vue'
 import RegistrationView from './views/RegistrationView.vue'
 import MapView from './views/MapView.vue'
 import MovesView from './views/MovesView.vue'
@@ -18,7 +17,7 @@ const router = createRouter({
     { path: '/', component: ShellLayout, children: [
       { path: '', redirect: '/items' },
       { path: 'items', component: ItemsView },
-      { path: 'spaces', component: SpacesView },
+      { path: 'spaces', redirect: '/map' },
       { path: 'map', component: MapView },
       { path: 'moves/:moveId?', component: MovesView },
       { path: 'search', component: SearchView },

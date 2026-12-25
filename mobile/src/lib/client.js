@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { normalizeEndpoint, privateMedia, uuid } from './policies.js'
 
-let defaultEndpoint = ''
+let defaultEndpoint = import.meta.env?.VITE_APP_API_BASE_URL || ''
 // #ifdef H5
 defaultEndpoint = '/api/v1'
 // #endif

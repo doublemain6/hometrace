@@ -4,7 +4,7 @@ uni-app + Vue 3，面向 Android App。项目没有小程序配置。H5 目标�
 
 本版提供真实账号登录/注册、空间增改删、物品手动登记/编辑/删除、名称查询、颜色筛选、位置历史，以及拍照/相册上传、候选框选/编辑/合并、确认入库和恢复任务。调用现有 FastAPI，未新增或改变后端接口。
 
-App 资源编译通过不等于已生成 APK；Android 系统相机、权限和安装包仍需在 HBuilderX 中真机验证。家具插画地图、搬家页面、位置推测页面、真实语义搜索仍待后续实现。
+已生成 0.1.0 Android arm64 测试 APK，签名与内嵌资源校验通过，见 [第五步](../docs/A端第五步.md)。Android 系统相机、权限和实际安装仍需真机验证。家具插画地图、搬家页面、位置推测页面、真实语义搜索仍待后续实现。
 
 ## 开发环境
 
@@ -37,14 +37,34 @@ npm run build:app
 
 产物分别在 dist/build/h5 与 dist/build/app。后者是 App 运行资源，不是 APK，不能直接改后缀安装。
 
+Android 包可通过 mobile/.env 中的 VITE_APP_API_BASE_URL 预填测试后端地址，示例见 .env.example；此值会进入客户端，仅能填写可公开的 API 地址，模型密钥始终放后端。留空时首次在连接设置填写，H5 不受该变量影响。本机测试包的地址可以在 App 设置中修改。
+
 ## Android 真机与 APK
 
 1. 安装支持 Vue 3 的新版 HBuilderX，将整个 mobile 目录作为 CLI 项目导入，先 npm ci。不要仅把 src 当成独立项目导入。
-2. 打开 src/manifest.json，使用团队自己的 DCloud 账号获取/填写真实 AppID；仓库故意留空，不编造团队的应用身份。
+2. 打开 src/manifest.json，确认使用团队账号拥有或获授权的真实 AppID。本机已通过组长账号获取 AppID；队友云打包需先获得相应应用授权，或使用自己创建的应用，不共用账号密码。
 3. 连接 Android 手机，开启 USB 调试，在 HBuilderX 中选择“运行 → 运行到手机或模拟器”。检查拍照/相册权限提示，分别验证授权、拒绝和取消。
 4. 在 App 的“连接设置”填写后端完整地址。账号与 Web 共用；公网服务使用 HTTPS。
 5. 真机联调完成后，通过“发行 → 原生 App 云打包”选择 Android，配置应用包名、图标、隐私信息和签名。测试包与正式签名按控制台选项处理，最终证书与密码由组长妥善保管，不进 Git。
-6. 下载 APK 后实际安装，验证登录、拍照、头像裁剪、空间选择、重新启动、退出和断网重试。首次发行需完成 DCloud 控制台要求的账号/应用资料；云打包和分发费用以官方当时规则为准，本仓库未代办申请或上传云构建。
+6. 下载 APK 后实际安装，验证登录、拍照、头像裁剪、空间选择、重新启动、退出和断网重试。首次发行需完成 DCloud 控制台要求的账号/应用资料；云打包和分发费用以官方当时规则为准。本机已通过组长账号取得 AppID 并提交 Android 云构建，手机号绑定和登录由账号本人完成；实际产物与验收状态以最新打包记录为准。
+
+### 使用已编译资源打包
+
+本机 HBuilderX 对源 CLI 工程出现过“依赖插件还未加载”，已通过先使用项目锁定的 npm 编译器生成 App 资源，再将该资源工程交给 HBuilderX 打包的方式提交构建。保持 src 为唯一源码，不手工修改 dist 中的生成文件。
+
+```powershell
+npm run build:app
+npm run prepare:android
+```
+
+脚本校验真实 AppID 与 uni-v3 资源，生成忽略目录 local-data/android-pack.json，不在此步骤提交构建。登录 HBuilderX 后，用它安装目录中的 cli.exe 执行：
+
+```powershell
+.\cli.exe project open --path '替换为 mobile/dist/build/app 的绝对路径'
+.\cli.exe pack --config '替换为 mobile/local-data/android-pack.json 的绝对路径'
+```
+
+配置选择 Android、云端证书与传统云打包，包名为 com.doublemain.hometrace，不包含后台 .env、原始照片或数据库。使用前确认账号已绑定手机号、拥有 AppID 权限及可用打包额度；若出现实际付费要求应先确认，不反复提交同一构建。
 
 官方：[CLI 工程与资源编译](https://uniapp.dcloud.net.cn/quickstart-cli)、[运行与发行](https://uniapp.dcloud.net.cn/quickstart)。
 

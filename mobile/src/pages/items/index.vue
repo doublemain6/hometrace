@@ -49,7 +49,7 @@ function clearSpace() { spaceId.value = ''; spaceName.value = ''; load() }
     <view v-else-if="!items.length" class="empty card"><text class="empty-symbol">◈</text><text class="section-title">{{ name || selectedColors.length ? '还没有找到匹配物品' : '从第一件物品开始' }}</text><text class="muted">试试登记常用物品，并记下它的位置。</text></view>
     <view v-for="item in items" :key="item.id || item.item_id" class="item-card" @click="go('/pages/item-edit/index?id=' + (item.id || item.item_id))">
       <view class="avatar"><PhotoImage :src="item.avatar_url" /></view>
-      <view class="item-copy"><text class="item-name">{{ item.name }}</text><text class="muted small">{{ item.location_path || '尚未指定位置' }}</text><text v-if="item.quantity" class="item-meta">{{ item.category || '未分类' }} · {{ item.quantity }} {{ item.unit }}</text></view><text class="muted">›</text>
+      <view class="item-copy"><text class="item-name">{{ item.name }}</text><text class="muted small">{{ item.location_path || '尚未指定位置' }}</text><text v-if="item.quantity" class="item-meta">{{ item.category || '未分类' }} · {{ item.quantity }} {{ item.unit }}</text><text v-if="item.current_space_id || item.space_id" class="map-location-action" @click.stop="go('/pages/map/index?focusSpaceId=' + (item.current_space_id || item.space_id))">在地图中查看 ›</text></view><text class="muted">›</text>
     </view>
     <button v-if="items.length < total" class="secondary" :disabled="loading" :loading="loading" @click="load(true)">加载更多</button>
     <MobileNav active="items" />

@@ -1,6 +1,6 @@
 <script setup>
 defineProps({ active: String })
-const entries = [['items', '物品', '◈'], ['spaces', '空间', '⌂'], ['registration', '拍照登记', '＋']]
+const entries = [['items', '物品', '◈'], ['spaces', '空间', '⌂'], ['map', '地图', '▧'], ['registration', '拍照登记', '＋']]
 function open(key) { uni.reLaunch({ url: '/pages/' + key + '/index' }) }
 </script>
 <template>

@@ -96,7 +96,7 @@ function items(space) { go('/pages/items/index?spaceId=' + space.id + '&spaceNam
     <view class="card space-context">
       <view class="head-row"><view class="item-copy"><text class="item-name">{{ current?.name || '收纳层级' }}</text><text class="muted small">{{ current ? '这里的下一级位置' : '选择一个地点，再逐层查看' }} · {{ children.length }} 处</text></view><button v-if="current" class="text-button" :disabled="busy" @click="enter(current.parent_id || '')">返回上级</button></view>
       <button class="primary" :disabled="busy || !ready" @click="openEditor(null, currentId)">{{ current ? '在这里添加下级' : '添加地点' }}</button>
-      <button v-if="current" class="text-button" @click="items(current)">查看这里的物品（{{ current.item_count }}）</button>
+      <view v-if="current" class="head-row"><button class="text-button" @click="items(current)">查看这里的物品（{{ current.item_count }}）</button><button class="text-button" @click="go('/pages/map/index?spaceId=' + current.id)">查看家具地图 ›</button></view>
     </view>
     <view v-for="space in children" :key="space.id" class="card space-card">
       <view class="space-entry" @click="enter(space.id)"><view class="item-copy"><text class="item-name">{{ space.name }}</text><text class="muted small">{{ spaceLabels[space.kind] }} · {{ space.children?.length || 0 }} 处下级位置</text></view><text class="space-chevron">›</text></view>

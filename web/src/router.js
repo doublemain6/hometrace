@@ -6,6 +6,7 @@ import ShellLayout from './components/ShellLayout.vue'
 import ItemsView from './views/ItemsView.vue'
 import SpacesView from './views/SpacesView.vue'
 import RegistrationView from './views/RegistrationView.vue'
+import MapView from './views/MapView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -15,6 +16,7 @@ const router = createRouter({
       { path: '', redirect: '/items' },
       { path: 'items', component: ItemsView },
       { path: 'spaces', component: SpacesView },
+      { path: 'map', component: MapView },
       { path: 'registration/:jobId?', component: RegistrationView },
     ] },
     { path: '/:pathMatch(.*)*', redirect: '/items' },
